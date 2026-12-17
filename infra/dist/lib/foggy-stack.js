@@ -182,8 +182,11 @@ class FoggyStack extends cdk.Stack {
             schedule: events.Schedule.rate(cdk.Duration.minutes(10)),
             targets: [new targets.LambdaFunction(tickLambda)],
         });
+        const repoRoot = __dirname.includes(`${path.sep}dist${path.sep}`)
+            ? path.resolve(__dirname, '../../..')
+            : path.resolve(__dirname, '../..');
         // Deploy static export if web/out exists
-        const webOutDir = path.resolve(__dirname, '../../web/out');
+        const webOutDir = path.join(repoRoot, 'web/out');
         if (fs.existsSync(webOutDir)) {
             new s3deploy.BucketDeployment(this, 'DeployWebExport', {
                 sources: [s3deploy.Source.asset(webOutDir)],
@@ -193,7 +196,7 @@ class FoggyStack extends cdk.Stack {
             });
         }
         // Seed initial fixtures into media bucket
-        const fixturesDir = path.resolve(__dirname, '../../lambda/fixtures');
+        const fixturesDir = path.join(repoRoot, 'lambda/fixtures');
         if (fs.existsSync(fixturesDir)) {
             new s3deploy.BucketDeployment(this, 'SeedFixtures', {
                 sources: [s3deploy.Source.asset(fixturesDir)],

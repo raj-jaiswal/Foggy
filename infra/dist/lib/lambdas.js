@@ -41,7 +41,10 @@ const lambda = __importStar(require("aws-cdk-lib/aws-lambda"));
 const aws_lambda_nodejs_1 = require("aws-cdk-lib/aws-lambda-nodejs");
 function createFoggyLambdas(scope, props) {
     const stack = cdk.Stack.of(scope);
-    const lambdaRoot = path.resolve(__dirname, '../../lambda');
+    const repoRoot = __dirname.includes(`${path.sep}dist${path.sep}`)
+        ? path.resolve(__dirname, '../../..')
+        : path.resolve(__dirname, '../..');
+    const lambdaRoot = path.join(repoRoot, 'lambda');
     const fixturesDir = path.join(lambdaRoot, 'fixtures');
     const commonEnv = {
         DATA_MODE: process.env.DATA_MODE || 'live',
