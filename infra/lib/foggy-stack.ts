@@ -12,7 +12,7 @@ export class FoggyStack extends Stack {
   constructor(app: App) {
     super(app, 'FoggyStack', { env: { region: 'ap-south-1' } });
 
-    new db.Table(this, 'Table', {
+    const table = new db.Table(this, 'Table', {
       tableName: 'Foggy',
       partitionKey: { name: 'pk', type: db.AttributeType.STRING },
       sortKey: { name: 'sk', type: db.AttributeType.STRING },
@@ -39,16 +39,28 @@ export class FoggyStack extends Stack {
     const api = new gateway.HttpApi(this, 'Api', {
       corsPreflight: {
         allowOrigins: [`https://${distribution.distributionDomainName}`],
-        allowMethods: [gateway.CorsHttpMethod.GET],
+        allowMethods: [gateway.CorsHttpMethod.GET, gateway.CorsHttpMethod.POST],
+        allowHeaders: ['content-type', 'x-device-id'],
       },
     });
     const router = new NodejsFunction(this, 'Router', {
       entry: fileURLToPath(new URL('../../lambda/api/index.ts', import.meta.url)),
       runtime: lambda.Runtime.NODEJS_22_X,
       bundling: { format: OutputFormat.ESM },
-      environment: { DATA_MODE: 'fixtures' },
+      environment: { DATA_MODE: 'fixtures', TABLE_NAME: table.tableName },
     });
+    table.grant(router, 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query');
     const integration = new HttpLambdaIntegration('Health', router);
+    api.addRoutes({
+      path: '/watches',
+      methods: [gateway.HttpMethod.GET, gateway.HttpMethod.POST],
+      integration,
+    });
+    api.addRoutes({
+      path: '/watches/{id}',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
     api.addRoutes({
       path: '/health',
       methods: [gateway.HttpMethod.GET],
@@ -57,6 +69,11 @@ export class FoggyStack extends Stack {
     api.addRoutes({
       path: '/air/window',
       methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
+      path: '/connection/evaluate',
+      methods: [gateway.HttpMethod.POST],
       integration,
     });
     api.addRoutes({

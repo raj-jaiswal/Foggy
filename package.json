@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev:api": "node --import tsx scripts/dev-api.ts",
-    "test": "node --import tsx --test lambda/api/index.test.ts lambda/api/curve.test.ts lambda/api/departure.test.ts lambda/api/connection.test.ts lambda/api/airWindow.test.ts infra/lib/foggy-stack.test.ts",
+    "test": "node --import tsx --test lambda/api/index.test.ts lambda/api/watches.test.ts lambda/api/curve.test.ts lambda/api/departure.test.ts lambda/api/connection.test.ts lambda/api/evaluateConnection.test.ts scripts/api-server.test.ts lambda/core/connectionEngine.test.ts lambda/api/airWindow.test.ts infra/lib/foggy-stack.test.ts",
     "lint": "biome lint scripts lambda infra/lib infra/bin packages/types",
     "check": "tsc --noEmit && npm run lint && npm test",
     "synth": "tsx infra/bin/foggy.ts"
@@ -17,5 +17,8 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1192.0"
   }
 }

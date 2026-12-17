@@ -28,7 +28,8 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
     const meters = visibility[i];
     if (!t?.endsWith(':00:00+05:30') || !Number.isFinite(meters) || meters < 0) continue;
     if (t <= (points.at(-1)?.t ?? '')) return null;
-    points.push({ t, meters, band: fogBand(meters) });
+    const band = fogBand(meters);
+    if (band !== 'unknown') points.push({ t, meters, band });
   }
   const at = source === 'fixture' ? Date.parse(fetchedAt) : now;
   if (!points.some(p => Date.parse(p.t) + 3600000 > at)) return null;

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
 import { StateBlock } from '@/components/StateBlock';
 import { fetchDeparturePreview, fetchHealth, getApiBase } from '@/lib/api';
+import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
 
 interface FormState {
@@ -30,13 +31,13 @@ const INITIAL_FORM: FormState = {
 };
 
 const SAMPLE_FORM: FormState = {
-  deadlineDate: '2026-12-18',
-  deadlineTime: '09:00',
-  routeMinutes: '26',
-  parkAndWalkMinutes: '5',
-  bufferMinutes: '10',
-  prepMinutes: '45',
-  fogExtraMinutes: '8',
+  deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10),
+  deadlineTime: DEPARTURE_SAMPLE_INPUT.deadline.slice(11, 16),
+  routeMinutes: String(DEPARTURE_SAMPLE_INPUT.routeMinutes),
+  parkAndWalkMinutes: String(DEPARTURE_SAMPLE_INPUT.parkAndWalkMinutes ?? 0),
+  bufferMinutes: String(DEPARTURE_SAMPLE_INPUT.bufferMinutes),
+  prepMinutes: String(DEPARTURE_SAMPLE_INPUT.prepMinutes),
+  fogExtraMinutes: String(DEPARTURE_SAMPLE_INPUT.fogExtraMinutes ?? 0),
   routeSource: 'fixture',
 };
 

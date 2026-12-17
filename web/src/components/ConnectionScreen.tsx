@@ -147,15 +147,24 @@ export function ConnectionScreen() {
   return (
     <main className="space-y-6 py-4">
       <header className="space-y-3 border-b border-line pb-4">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span className="foggy-icon" aria-hidden="true">
-            arrow_back
-          </span>
-          <span>Back to Today</span>
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="foggy-icon" aria-hidden="true">
+              arrow_back
+            </span>
+            <span>Back to Today</span>
+          </Link>
+
+          <Link
+            href="/watch/connection/new/"
+            className="inline-flex min-h-11 items-center px-2 type-small text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Try S4 connection setup
+          </Link>
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="type-data-small text-ink">

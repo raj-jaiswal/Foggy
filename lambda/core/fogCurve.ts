@@ -1,15 +1,8 @@
-import type { FogBand, FogCurve, VisibilityPoint } from '../../packages/types/index.ts';
+import type { FogCurve, VisibilityPoint } from '../../packages/types/index.ts';
 
 const hour = 3600000;
 
-/** Classify visibility in metres using Foggy's inclusive lower bounds. */
-export function fogBand(meters: number): FogBand {
-  if (meters >= 5000) return 'clear';
-  if (meters >= 1000) return 'mist';
-  if (meters >= 500) return 'fog';
-  if (meters >= 200) return 'moderate';
-  return meters >= 50 ? 'dense' : 'very_dense';
-}
+export { fogBand } from './fogBand.ts';
 
 /** Group consecutive fog hours. End is the last supported hour, never a clearance estimate. */
 export function summarize(points: VisibilityPoint[], at: number) {

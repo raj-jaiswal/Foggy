@@ -39,15 +39,16 @@ export interface FogCurve {
 
 export interface TrainLeg {
   trainNumber: string;
-  trainName: string;
-  fromCode: string; fromName: string;
-  toCode: string; toName: string;
+  trainName: string | null;
+  fromCode: string; fromName: string | null;
+  toCode: string; toName: string | null;
   scheduledDeparture: string;
   scheduledArrival: string;
   expectedArrival: string | null;
+  expectedDeparture: string | null;
   delayMinutes: number | null;
   delayKnown: boolean;
-  delaySource: 'live' | 'history' | 'assumed';
+  delaySource: 'fixture' | 'live' | 'history' | 'assumed';
   platform: string | null;
   platformChangedFrom: string | null;
   reliability: 'solid' | 'fragile' | 'unknown';
@@ -56,11 +57,11 @@ export interface TrainLeg {
 }
 
 export interface ConnectionVerdict {
-  id: string;
+  id: string | null;
   kind: 'connection';
   leg1: TrainLeg;
   leg2: TrainLeg;
-  interchange: { code: string; name: string };
+  interchange: { code: string; name: string | null };
   walkMinutes: number;
   boardingBuffer: number;
   marginMinutes: number;
@@ -71,20 +72,22 @@ export interface ConnectionVerdict {
   impossibleAt: string | null;
   verdictLine: string;
   reasons: { label: string; detail: string }[];
-  confidence: { level: 'high' | 'fair' | 'low'; reason: string };
+  confidence: { level: 'high' | 'fair' | 'low' | 'unknown'; reason: string };
   backups: BackupTrain[];
-  fogBandOnApproach: FogBand;
+  fogBandOnApproach: FogBand | 'unknown';
   dataMode: 'live' | 'fixtures';
   computedAt: string;
 }
 
 export interface BackupTrain {
-  trainNumber: string; trainName: string;
+  trainNumber: string; trainName: string | null;
   departure: string; arrival: string;
   platform: string | null;
   arrivesLaterMinutes: number;
   note: string;
-  runningToday: boolean;
+  runningToday: boolean | null;
+  fromCode: string; toCode: string;
+  availability: 'unverified';
 }
 
 export interface WakePlan {
@@ -264,3 +267,32 @@ export interface AirWindowPreview {
   message: 'lower forecast PM2.5 among the available windows' | 'not enough forecast data';
   windows: RankedAirWindow[];
 }
+
+export interface ConnectionEvaluationRequest {
+  train1Id: string;
+  train2Id: string;
+  serviceDate: string;
+  interchange: string;
+  walkMinutes: number;
+  boardingBuffer: number;
+  fixtureCase?: 'safe' | 'tight' | 'blocked';
+}
+
+export type ConnectionEvaluation = (ConnectionVerdict & {
+  source: 'synthetic fixture';
+  fixtureCase: NonNullable<ConnectionEvaluationRequest['fixtureCase']>;
+  score: number;
+  scoreLabel: string;
+}) | {
+  source: 'unavailable';
+  kind: 'connection';
+  verdict: 'unknown';
+  chance: null;
+  score: null;
+  impossibleAt: null;
+  marginMinutes: null;
+  backups: readonly [];
+  verdictLine: string;
+  computedAt: string;
+};
+export type { ConnectionWatch, CreateWatchRequest, StorageMode, WatchResponse, WatchListResponse } from './watches.ts';

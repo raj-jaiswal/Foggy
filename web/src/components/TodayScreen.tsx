@@ -1,13 +1,15 @@
 'use client';
 
-import type { ApiResult, FogCurve, Verdict } from '@foggy/types';
+import type { ApiResult, FogCurve } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { VisibilityCurve } from '@/components/VisibilityCurve';
-import { fetchFogCurve, getApiBase } from '@/lib/api';
+import { WatchPreviewsRail } from '@/components/WatchPreviewsRail';
+import { SavedWatchesSection } from '@/components/SavedWatchesSection';
+import { fetchFogCurve, fetchHealth, getApiBase } from '@/lib/api';
 import {
   getTodayFixture,
   PLACE_OPTIONS,
@@ -31,13 +33,6 @@ const VALID_STATES: readonly TodayScreenState[] = [
   'error',
 ];
 
-const VERDICT_MARKER: Record<Verdict, string> = {
-  safe: 'bg-safe',
-  tight: 'bg-accent',
-  blocked: 'bg-blocked',
-  unknown: 'bg-muted',
-};
-
 function parseDebugState(raw: string | null): TodayScreenState | null {
   if (process.env.NODE_ENV !== 'development') {
     return null;
@@ -55,6 +50,7 @@ export function TodayScreen() {
   const [debugParam, setDebugParam] = useState<string | null>(null);
   const [apiLoading, setApiLoading] = useState(false);
   const [apiResult, setApiResult] = useState<ApiResult<FogCurve> | null>(null);
+  const [healthMode, setHealthMode] = useState<'fixtures' | 'live' | null>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -67,6 +63,20 @@ export function TodayScreen() {
   const apiBase = getApiBase();
   const forcedDebugState = parseDebugState(debugParam);
   const place = PLACE_OPTIONS.find((item) => item.label === placeLabel) ?? PLACE_OPTIONS[0];
+
+  useEffect(() => {
+    if (!apiBase || forcedDebugState !== null) {
+      setHealthMode(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetchHealth(controller.signal).then((res) => {
+      if (!controller.signal.aborted && res.ok) {
+        setHealthMode(res.dataMode);
+      }
+    });
+    return () => controller.abort();
+  }, [apiBase, forcedDebugState]);
 
   useEffect(() => {
     if (!apiBase || forcedDebugState !== null) {
@@ -112,7 +122,6 @@ export function TodayScreen() {
   }
 
   const fixture = getTodayFixture(activeState, placeLabel);
-  const isStale = activeState === 'stale';
   const liveCurve = apiResult?.ok ? apiResult : null;
   const apiError = apiResult && !apiResult.ok ? apiResult.error : null;
 
@@ -209,8 +218,7 @@ export function TodayScreen() {
   const showRefreshPrimary =
     fixture.primaryAction.kind === 'refresh' || Boolean(apiError) || Boolean(liveCurve?.reading.stale);
 
-  const illustrativeScore = fixture.conditions[0];
-  const illustrativeAir = fixture.conditions[2];
+  const effectiveDataMode = liveCurve?.dataMode ?? healthMode;
 
   return (
     <main className="space-y-6">
@@ -352,77 +360,22 @@ export function TodayScreen() {
               />
             </div>
 
-            <section aria-label="Illustrative watches" className="space-y-3 lg:col-span-5">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="type-label">Illustrative watches</h2>
-                <span className="type-data-small">Sample data</span>
-              </div>
-
-              {liveCurve ? (
-                <div className="grid grid-cols-2 gap-3 border-t border-line pt-3">
-                  <div>
-                    <p className="type-label">{illustrativeScore.label}</p>
-                    <p className="type-data mt-1 text-muted">
-                      {illustrativeScore.value} {illustrativeScore.unit}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="type-label">{illustrativeAir.label}</p>
-                    <p className="type-data mt-1 text-muted">
-                      {illustrativeAir.value} {illustrativeAir.unit}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {fixture.watches.length === 0 ? (
-                <StateBlock
-                  variant={activeState === 'error' ? 'error' : 'empty'}
-                  title={
-                    activeState === 'error'
-                      ? 'Watch rail unavailable.'
-                      : 'No watches on the rail yet.'
-                  }
-                  body={
-                    activeState === 'error'
-                      ? 'Refresh when feeds recover to load departure, connection, and air checks.'
-                      : 'Watch creation is not wired in this checkpoint.'
-                  }
-                />
-              ) : (
-                <div className="border-t border-line">
-                  {fixture.watches.map((watch) => (
-                    <div
-                      key={watch.id}
-                      className="relative flex min-h-16 items-center justify-between gap-4 border-b border-line py-3 pl-4 pr-1"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-2 bottom-2 left-0 w-1 rounded-[var(--radius-sm)] ${VERDICT_MARKER[watch.verdict]}`}
-                      />
-                      <div className="min-w-0">
-                        <p className="type-label">{watch.kindLabel}</p>
-                        <p className="type-h3 truncate">{watch.title}</p>
-                        <p className="type-small truncate text-muted">{watch.detail}</p>
-                      </div>
-                      <span
-                        className={`type-data shrink-0 ${isStale ? 'text-muted' : 'text-ink'}`}
-                      >
-                        {watch.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+            <WatchPreviewsRail
+              key={retryCount}
+              apiBase={apiBase}
+              dataMode={forcedDebugState ? null : effectiveDataMode}
+              place={place}
+            />
           </div>
+
+          <SavedWatchesSection apiBase={apiBase} />
 
           <section id="sources" aria-label="Sources and provenance" className="space-y-3 pt-1">
             <h2 className="type-label">Sources and provenance</h2>
             <p className="type-small text-text">
-              Mode: {modeLabel} · Source: {curveSourceLabel} · {curveTimestampLabel}. Items under
-              Illustrative watches are sample data and are not recalculated by{' '}
-              <span className="type-data-small">GET /fog/curve</span>.
+              Mode: {modeLabel} · Source: {curveSourceLabel} · {curveTimestampLabel}. Watch
+              previews use fixture/sample inputs in replay mode and do not save, schedule, or send
+              anything.
             </p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {sourcesFreshness.map((item, idx) => (

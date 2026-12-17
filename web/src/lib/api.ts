@@ -1,17 +1,13 @@
 import type {
   AirWindowPreview,
   ApiResult,
+  ConnectionEvaluation,
+  ConnectionEvaluationRequest,
   ConnectionPreview,
   DepartureInput,
   DeparturePreview,
   FogCurve,
 } from '@foggy/types';
-
-export type ConnectionPreviewPayload = ConnectionPreview & {
-  source: 'synthetic fixture' | 'unavailable';
-  asOf?: string;
-  timetable?: { arrival: string; departure: string };
-};
 
 /** Return the configured API base URL without a trailing slash, or empty string if unset. */
 export function getApiBase(): string {
@@ -117,6 +113,12 @@ export async function fetchDeparturePreview(
   return fetchApiJson<DeparturePreview>(url, 'INVALID_DEPARTURE', signal);
 }
 
+export type ConnectionPreviewPayload = ConnectionPreview & {
+  source: 'synthetic fixture' | 'unavailable';
+  asOf?: string;
+  timetable?: { arrival: string; departure: string };
+};
+
 /** Fetch /health to read the backend dataMode ('live' or 'fixtures'). */
 export async function fetchHealth(
   signal?: AbortSignal,
@@ -189,4 +191,65 @@ export async function fetchAirWindow(
 
   const url = `${base}/air/window?${params.toString()}`;
   return fetchApiJson<AirWindowPreview>(url, 'AIR_UNAVAILABLE', signal);
+}
+
+/** Evaluate a connection setup via POST /connection/evaluate without client-side math. */
+export async function evaluateConnection(
+  request: ConnectionEvaluationRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<ConnectionEvaluation>> {
+  const base = getApiBase();
+  if (!base) {
+    return {
+      ok: false,
+      error: {
+        code: 'API_NOT_CONFIGURED',
+        message: 'API base URL is not configured.',
+        retryable: false,
+      },
+    };
+  }
+
+  try {
+    const response = await fetch(`${base}/connection/evaluate`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+      signal,
+    });
+    const payload = (await response.json()) as ApiResult<ConnectionEvaluation>;
+    if (!payload || typeof payload !== 'object' || !('ok' in payload)) {
+      return {
+        ok: false,
+        error: {
+          code: 'EVALUATE_ERROR',
+          message: `Evaluation failed (${response.status}).`,
+          retryable: response.status >= 500,
+        },
+      };
+    }
+    return payload;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return {
+        ok: false,
+        error: {
+          code: 'ABORTED',
+          message: 'Request was cancelled.',
+          retryable: true,
+        },
+      };
+    }
+    return {
+      ok: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'Could not reach the Foggy API.',
+        retryable: true,
+      },
+    };
+  }
 }

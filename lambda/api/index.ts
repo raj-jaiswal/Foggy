@@ -1,3 +1,7 @@
+import { configuredStore } from '../storage/dynamoWatchStore.ts';
+import type { WatchStore } from '../storage/watchStore.ts';
+import { type ApiEvent, watchResponse } from './watches.ts';
+import { evaluationResponse } from './evaluateConnection.ts';
 import { airWindowResponse } from './airWindow.ts';
 import { connectionResponse } from './connection.ts';
 import { departureResponse } from './departure.ts';
@@ -5,7 +9,7 @@ import type { ApiResult, FogCurve } from '../../packages/types/index.ts';
 import { liveForecast, parseForecast } from '../adapters/openMeteo.ts';
 import patna from '../fixtures/patna.json' with { type: 'json' };
 
-function json(statusCode: number, result: ApiResult<unknown>) {
+function json<T>(statusCode: number, result: ApiResult<T>) {
   return {
     statusCode,
     headers: { 'content-type': 'application/json' },
@@ -19,12 +23,30 @@ function coordinate(value: string | undefined, limit: number) {
   return Math.abs(n) <= limit ? n : null;
 }
 
-type RequestEvent = { routeKey: string; queryStringParameters?: Record<string, string> };
+const deployed = configuredStore(process.env.TABLE_NAME);
 
-/** Map an HTTP API v2 event to a JSON proxy response. */
-export async function handler(event: RequestEvent) {
+/** AWS entry point requires explicit table configuration for persistence. */
+export function handler(event: ApiEvent) {
+  return route(event, deployed);
+}
+
+/** Dispatch HTTP API events with a server-selected watch store. */
+export async function route(event: ApiEvent, store: WatchStore | null) {
   const dataMode = process.env.DATA_MODE === 'live' ? 'live' : 'fixtures';
-  if (event.routeKey === 'GET /health') return json(200, { ok: true, dataMode });
+  if (event.routeKey === 'GET /health') {
+    if (!store) return json(503,{ok:false,error:{
+      code:'STORE_NOT_CONFIGURED',message:'Watch storage is not configured.',retryable:false,
+    }});
+    return json(200,{ok:true,dataMode,storageMode:store.mode});
+  }
+  if (['POST /watches','GET /watches','GET /watches/{id}'].includes(event.routeKey)) {
+    return watchResponse(event,store,dataMode);
+  }
+  if (event.routeKey === 'POST /connection/evaluate') {
+    const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : event.body;
+    const result = evaluationResponse(body, dataMode);
+    return json(result.ok ? 200 : 400, result);
+  }
   if (event.routeKey === 'GET /connection/preview') {
     return json(200, connectionResponse(event.queryStringParameters, dataMode));
   }
