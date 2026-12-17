@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev:api": "node --import tsx scripts/dev-api.ts",
-    "test": "node --import tsx --test lambda/api/index.test.ts lambda/api/curve.test.ts infra/lib/foggy-stack.test.ts",
+    "test": "node --import tsx --test lambda/api/index.test.ts lambda/api/curve.test.ts lambda/api/departure.test.ts lambda/api/connection.test.ts lambda/api/airWindow.test.ts infra/lib/foggy-stack.test.ts",
     "lint": "biome lint scripts lambda infra/lib infra/bin packages/types",
     "check": "tsc --noEmit && npm run lint && npm test",
     "synth": "tsx infra/bin/foggy.ts"

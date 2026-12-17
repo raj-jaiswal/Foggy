@@ -55,6 +55,21 @@ export class FoggyStack extends Stack {
       integration,
     });
     api.addRoutes({
+      path: '/air/window',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
+      path: '/connection/preview',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
+      path: '/departure/preview',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
       path: '/fog/curve',
       methods: [gateway.HttpMethod.GET],
       integration,

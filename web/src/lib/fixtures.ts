@@ -252,7 +252,7 @@ export function getTodayFixture(state: TodayScreenState, placeLabel = 'Patna'): 
         watches: [],
         freshness: BASE_FRESHNESS,
         primaryAction: {
-          label: 'Set up a morning watch (demo)',
+          label: 'Departure preview',
           kind: 'demo-preview',
         },
         secondaryLink: {
@@ -389,7 +389,7 @@ export function getTodayFixture(state: TodayScreenState, placeLabel = 'Patna'): 
           { label: 'Rail', source: 'railradar', time: null, stale: true },
         ],
         primaryAction: {
-          label: 'Preview wake schedule (demo)',
+          label: 'Departure preview',
           kind: 'demo-preview',
         },
         secondaryLink: {
@@ -527,7 +527,7 @@ export function getTodayFixture(state: TodayScreenState, placeLabel = 'Patna'): 
         watches: BASE_WATCHES,
         freshness: BASE_FRESHNESS,
         primaryAction: {
-          label: 'Preview wake schedule (demo)',
+          label: 'Departure preview',
           kind: 'demo-preview',
         },
         secondaryLink: {

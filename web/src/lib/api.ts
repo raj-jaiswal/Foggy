@@ -1,9 +1,67 @@
-import type { ApiResult, FogCurve } from '@foggy/types';
+import type {
+  AirWindowPreview,
+  ApiResult,
+  ConnectionPreview,
+  DepartureInput,
+  DeparturePreview,
+  FogCurve,
+} from '@foggy/types';
+
+export type ConnectionPreviewPayload = ConnectionPreview & {
+  source: 'synthetic fixture' | 'unavailable';
+  asOf?: string;
+  timetable?: { arrival: string; departure: string };
+};
 
 /** Return the configured API base URL without a trailing slash, or empty string if unset. */
 export function getApiBase(): string {
   const raw = process.env.NEXT_PUBLIC_API_BASE ?? '';
   return raw.trim().replace(/\/+$/, '');
+}
+
+async function fetchApiJson<T>(
+  url: string,
+  errorCode: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<T>> {
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    });
+    const payload = (await response.json()) as ApiResult<T>;
+    if (!payload || typeof payload !== 'object' || !('ok' in payload)) {
+      return {
+        ok: false,
+        error: {
+          code: errorCode,
+          message: `Request failed (${response.status}).`,
+          retryable: response.status >= 500,
+        },
+      };
+    }
+    return payload;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return {
+        ok: false,
+        error: {
+          code: 'ABORTED',
+          message: 'Request was cancelled.',
+          retryable: true,
+        },
+      };
+    }
+    return {
+      ok: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'Could not reach the Foggy API.',
+        retryable: true,
+      },
+    };
+  }
 }
 
 /** Fetch the 48-hour visibility curve from GET /fog/curve using the configured API base. */
@@ -25,43 +83,110 @@ export async function fetchFogCurve(
   }
 
   const url = `${base}/fog/curve?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`;
+  return fetchApiJson<FogCurve>(url, 'HTTP_ERROR', signal);
+}
 
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal,
-    });
-    const payload = (await response.json()) as ApiResult<FogCurve>;
-    if (!response.ok || !payload || typeof payload !== 'object' || !('ok' in payload)) {
-      return {
-        ok: false,
-        error: {
-          code: 'HTTP_ERROR',
-          message: `Forecast request failed (${response.status}).`,
-          retryable: response.status >= 500,
-        },
-      };
-    }
-    return payload;
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return {
-        ok: false,
-        error: {
-          code: 'ABORTED',
-          message: 'Forecast request was cancelled.',
-          retryable: true,
-        },
-      };
-    }
+/** Fetch leave-by and wake-by times from GET /departure/preview without local math. */
+export async function fetchDeparturePreview(
+  input: DepartureInput,
+  signal?: AbortSignal,
+): Promise<ApiResult<DeparturePreview>> {
+  const base = getApiBase();
+  if (!base) {
     return {
       ok: false,
       error: {
-        code: 'NETWORK_ERROR',
-        message: 'Could not reach the forecast API.',
-        retryable: true,
+        code: 'API_NOT_CONFIGURED',
+        message: 'NEXT_PUBLIC_API_BASE is not set.',
+        retryable: false,
       },
     };
   }
+
+  const params = new URLSearchParams({
+    deadline: input.deadline,
+    routeMinutes: String(input.routeMinutes),
+    routeSource: input.routeSource,
+    bufferMinutes: String(input.bufferMinutes),
+    prepMinutes: String(input.prepMinutes),
+    parkAndWalkMinutes: String(input.parkAndWalkMinutes ?? 0),
+    fogExtraMinutes: String(input.fogExtraMinutes ?? 0),
+  });
+
+  const url = `${base}/departure/preview?${params.toString()}`;
+  return fetchApiJson<DeparturePreview>(url, 'INVALID_DEPARTURE', signal);
+}
+
+/** Fetch /health to read the backend dataMode ('live' or 'fixtures'). */
+export async function fetchHealth(
+  signal?: AbortSignal,
+): Promise<ApiResult<Record<string, never>>> {
+  const base = getApiBase();
+  if (!base) {
+    return {
+      ok: false,
+      error: {
+        code: 'API_NOT_CONFIGURED',
+        message: 'NEXT_PUBLIC_API_BASE is not set.',
+        retryable: false,
+      },
+    };
+  }
+
+  return fetchApiJson<Record<string, never>>(`${base}/health`, 'HEALTH_ERROR', signal);
+}
+
+/** Fetch connection preview from GET /connection/preview without local math. */
+export async function fetchConnectionPreview(
+  delayMinutes?: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<ConnectionPreviewPayload>> {
+  const base = getApiBase();
+  if (!base) {
+    return {
+      ok: false,
+      error: {
+        code: 'API_NOT_CONFIGURED',
+        message: 'NEXT_PUBLIC_API_BASE is not set.',
+        retryable: false,
+      },
+    };
+  }
+
+  const params = new URLSearchParams({ fixture: 'ddu' });
+  if (delayMinutes !== undefined) {
+    params.set('delayMinutes', String(delayMinutes));
+  }
+
+  const url = `${base}/connection/preview?${params.toString()}`;
+  return fetchApiJson<ConnectionPreviewPayload>(url, 'CONNECTION_ERROR', signal);
+}
+
+/** Fetch ranked air forecast windows from GET /air/window without local calculation. */
+export async function fetchAirWindow(
+  lat: number,
+  lng: number,
+  durationMinutes = 90,
+  signal?: AbortSignal,
+): Promise<ApiResult<AirWindowPreview>> {
+  const base = getApiBase();
+  if (!base) {
+    return {
+      ok: false,
+      error: {
+        code: 'API_NOT_CONFIGURED',
+        message: 'API base URL is not configured.',
+        retryable: false,
+      },
+    };
+  }
+
+  const params = new URLSearchParams({
+    lat: String(lat),
+    lng: String(lng),
+    durationMinutes: String(durationMinutes),
+  });
+
+  const url = `${base}/air/window?${params.toString()}`;
+  return fetchApiJson<AirWindowPreview>(url, 'AIR_UNAVAILABLE', signal);
 }

@@ -1,0 +1,30 @@
+{
+  "source": "synthetic fixture",
+  "asOf": "2026-12-18T07:50:00+05:30",
+  "interchange": "DDU",
+  "destination": "PNBE",
+  "walkMinutes": 8,
+  "boardingBufferMinutes": 4,
+  "arrival": {
+    "station": "DDU",
+    "scheduled": "2026-12-18T07:55:00+05:30",
+    "estimated": "2026-12-18T08:00:00+05:30",
+    "reportedAt": "2026-12-18T07:48:00+05:30"
+  },
+  "departure": {
+    "station": "DDU",
+    "scheduled": "2026-12-18T08:25:00+05:30",
+    "estimated": "2026-12-18T08:26:00+05:30",
+    "reportedAt": "2026-12-18T07:49:00+05:30"
+  },
+  "backups": [
+    {
+      "service": "DEMO-B",
+      "from": "DDU",
+      "to": "PNBE",
+      "departure": "2026-12-18T08:50:00+05:30",
+      "cancelled": false,
+      "infeasible": false
+    }
+  ]
+}

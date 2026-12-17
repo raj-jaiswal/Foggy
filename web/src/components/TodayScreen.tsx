@@ -1,6 +1,7 @@
 'use client';
 
 import type { ApiResult, FogCurve, Verdict } from '@foggy/types';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Skeleton } from '@/components/Skeleton';
@@ -51,7 +52,6 @@ function parseDebugState(raw: string | null): TodayScreenState | null {
 export function TodayScreen() {
   const [placeLabel, setPlaceLabel] = useState('Patna');
   const [retryCount, setRetryCount] = useState(0);
-  const [demoPreviewOpen, setDemoPreviewOpen] = useState(false);
   const [debugParam, setDebugParam] = useState<string | null>(null);
   const [apiLoading, setApiLoading] = useState(false);
   const [apiResult, setApiResult] = useState<ApiResult<FogCurve> | null>(null);
@@ -134,33 +134,33 @@ export function TodayScreen() {
 
   const conditions: TodayConditionItem[] = liveCurve
     ? [
-        {
-          label: 'Forecast visibility',
-          value:
-            liveCurve.reading.value !== null
-              ? liveCurve.reading.value.toLocaleString('en-IN')
-              : 'Unavailable',
-          unit: liveCurve.reading.value !== null ? 'm' : '',
-          provenance: `Valid ${formatIstDateTime(liveCurve.reading.validAt)}`,
-          muted: liveCurve.reading.stale || liveCurve.reading.value === null,
-        },
-        {
-          label: 'Fog windows',
-          value: String(liveCurve.fogWindows.length),
-          unit: liveCurve.fogWindows.length === 1 ? 'window (<1,000 m)' : 'windows (<1,000 m)',
-          provenance: liveCurve.clearsAt
-            ? `Clears ${formatIstHour(liveCurve.clearsAt)} IST`
-            : '48-hour forecast',
-          muted: liveCurve.reading.stale,
-        },
-        {
-          label: 'Forecast points',
-          value: String(liveCurve.points.length),
-          unit: 'hours',
-          provenance: `Fetched ${formatIstDateTime(liveCurve.reading.fetchedAt)}`,
-          muted: liveCurve.reading.stale,
-        },
-      ]
+      {
+        label: 'Forecast visibility',
+        value:
+          liveCurve.reading.value !== null
+            ? liveCurve.reading.value.toLocaleString('en-IN')
+            : 'Unavailable',
+        unit: liveCurve.reading.value !== null ? 'm' : '',
+        provenance: `Valid ${formatIstDateTime(liveCurve.reading.validAt)}`,
+        muted: liveCurve.reading.stale || liveCurve.reading.value === null,
+      },
+      {
+        label: 'Fog windows',
+        value: String(liveCurve.fogWindows.length),
+        unit: liveCurve.fogWindows.length === 1 ? 'window (<1,000 m)' : 'windows (<1,000 m)',
+        provenance: liveCurve.clearsAt
+          ? `Clears ${formatIstHour(liveCurve.clearsAt)} IST`
+          : '48-hour forecast',
+        muted: liveCurve.reading.stale,
+      },
+      {
+        label: 'Forecast points',
+        value: String(liveCurve.points.length),
+        unit: 'hours',
+        provenance: `Fetched ${formatIstDateTime(liveCurve.reading.fetchedAt)}`,
+        muted: liveCurve.reading.stale,
+      },
+    ]
     : fixture.conditions;
 
   const decisionEyebrow = liveCurve
@@ -179,11 +179,35 @@ export function TodayScreen() {
 
   const stateBanner = apiError
     ? {
-      variant: 'error' as const,
-      title: 'Visibility forecast unavailable.',
-      body: `${apiError.message} (${apiError.code}).`,
-    }
-    : fixture.stateBanner;
+        variant: 'error' as const,
+        title: 'Visibility forecast unavailable.',
+        body: `${apiError.message} (${apiError.code}).`,
+      }
+    : liveCurve
+      ? liveCurve.reading.stale
+        ? {
+            variant: 'stale' as const,
+            title: 'Weather forecast is stale.',
+            body: `Last fetched ${formatIstDateTime(liveCurve.reading.fetchedAt)}. Refresh for a newer reading.`,
+          }
+        : undefined
+      : fixture.stateBanner;
+
+  const isReplayMode = liveCurve?.dataMode === 'fixtures' || apiError?.source === 'fixture';
+
+  const sourcesFreshness = apiBase
+    ? [
+        {
+          label: 'Weather',
+          time: liveCurve ? formatIstDateTime(liveCurve.reading.fetchedAt) : null,
+        },
+        { label: 'Air', time: null },
+        { label: 'Rail', time: null },
+      ]
+    : fixture.freshness;
+
+  const showRefreshPrimary =
+    fixture.primaryAction.kind === 'refresh' || Boolean(apiError) || Boolean(liveCurve?.reading.stale);
 
   const illustrativeScore = fixture.conditions[0];
   const illustrativeAir = fixture.conditions[2];
@@ -203,6 +227,11 @@ export function TodayScreen() {
             <span className="type-label text-accent">{fixture.fixtureLabel}</span>
           ) : null}
         </div>
+        {isReplayMode ? (
+          <p className="type-small pb-2 text-muted">
+            Replay mode: only Patna has a recorded forecast. Other cities return unavailable.
+          </p>
+        ) : null}
       </div>
 
       {activeState === 'loading' ? (
@@ -230,33 +259,53 @@ export function TodayScreen() {
             <div className="space-y-3">
               <p className="type-label">{decisionEyebrow}</p>
               <h1
-                className={`type-editorial ${
-                  fixture.decision.historical || liveCurve?.reading.stale ? 'text-muted' : 'text-ink'
-                }`}
+                className={`type-editorial ${fixture.decision.historical || liveCurve?.reading.stale ? 'text-muted' : 'text-ink'
+                  }`}
               >
                 {decisionHeadline}
               </h1>
               <p className="type-body max-w-[60ch] text-text">{decisionReason}</p>
             </div>
 
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-              {fixture.primaryAction.kind === 'refresh' || apiError ? (
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-card)] bg-accent px-6 type-body font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto"
-                >
-                  Refresh
-                </button>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+              {showRefreshPrimary ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleRefresh}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-card)] bg-accent px-6 type-body font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto"
+                  >
+                    Refresh
+                  </button>
+                  <Link
+                    href="/departure/"
+                    className="inline-flex min-h-11 items-center justify-center px-3 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    Departure preview
+                  </Link>
+                </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setDemoPreviewOpen((prev) => !prev)}
+                <Link
+                  href="/departure/"
                   className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-card)] bg-accent px-6 type-body font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto"
                 >
                   {fixture.primaryAction.label}
-                </button>
+                </Link>
               )}
+
+              <Link
+                href="/connection/"
+                className="inline-flex min-h-11 items-center justify-center px-3 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Connection preview
+              </Link>
+
+              <Link
+                href={`/air/window/?place=${encodeURIComponent(place.label)}`}
+                className="inline-flex min-h-11 items-center justify-center px-3 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                Air Window preview
+              </Link>
 
               <a
                 href="#sources"
@@ -265,14 +314,6 @@ export function TodayScreen() {
                 {fixture.secondaryLink.label}
               </a>
             </div>
-
-            {demoPreviewOpen ? (
-              <StateBlock
-                variant="partial"
-                title="Demo preview only."
-                body="Wake scheduling is not wired in this checkpoint. No email or reminder is sent."
-              />
-            ) : null}
           </section>
 
           <section
@@ -384,7 +425,7 @@ export function TodayScreen() {
               <span className="type-data-small">GET /fog/curve</span>.
             </p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {fixture.freshness.map((item, idx) => (
+              {sourcesFreshness.map((item, idx) => (
                 <span key={item.label} className="inline-flex items-center gap-2">
                   {idx > 0 ? (
                     <span className="type-data-small text-muted" aria-hidden="true">

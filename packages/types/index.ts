@@ -169,3 +169,98 @@ export interface ApiError {
 }
 
 export type ApiResult<T> = ({ ok: true; dataMode: 'live' | 'fixtures' } & T) | ApiError;
+
+export interface DepartureInput {
+  deadline: string;
+  routeMinutes: number;
+  /** Caller-reported provenance. The preview does not query routing providers. */
+  routeSource: 'manual' | 'fixture' | 'osrm' | 'mappls';
+  bufferMinutes: number;
+  prepMinutes: number;
+  parkAndWalkMinutes?: number;
+  /** Optional user assumption, independent of visibility. */
+  fogExtraMinutes?: number;
+}
+
+export interface DeparturePreview extends Required<DepartureInput> {
+  leaveBy: string;
+  wakeBy: string;
+  arithmetic: [string, string];
+}
+
+export interface ConnectionTiming {
+  station?: string;
+  scheduled?: string;
+  estimated?: string;
+  reportedAt?: string;
+}
+
+export interface ConnectionInput {
+  asOf?: string;
+  interchange?: string;
+  destination?: string;
+  arrival?: ConnectionTiming;
+  departure?: ConnectionTiming;
+  walkMinutes: number;
+  boardingBufferMinutes: number;
+  backups?: {
+    service: string;
+    from: string;
+    to: string;
+    departure: string;
+    cancelled: boolean;
+    infeasible: boolean;
+  }[];
+}
+
+export type ConnectionPreview = {
+  verdict: 'cannot confirm';
+  reason: string;
+} | {
+  verdict: 'fits' | 'short';
+  reason: string;
+  basis: 'fixture estimates' | 'simulation';
+  simulatedDelayMinutes: number | null;
+  interchange: string;
+  arrival: string;
+  departure: string;
+  walkMinutes: number;
+  boardingBufferMinutes: number;
+  gapMinutes: number;
+  marginMinutes: number;
+  latestArrival: string;
+  backup: {
+    service: string;
+    from: string;
+    to: string;
+    departure: string;
+    availability: 'unverified';
+  } | null;
+};
+
+export interface AirForecastHour {
+  validAt: string;
+  fetchedAt: string;
+  pm25: number;
+}
+
+export interface RankedAirWindow {
+  start: string;
+  end: string;
+  averagePm25: number;
+  contributions: { validAt: string; pm25: number; minutes: number }[];
+}
+
+export interface AirWindowPreview {
+  place: FogCurve['place'];
+  locale: 'en-IN';
+  timezone: 'Asia/Kolkata';
+  source: 'synthetic fixture' | 'open-meteo-air';
+  fetchedAt: string | null;
+  asOf: string;
+  durationMinutes: number;
+  unit: string;
+  method: string;
+  message: 'lower forecast PM2.5 among the available windows' | 'not enough forecast data';
+  windows: RankedAirWindow[];
+}
