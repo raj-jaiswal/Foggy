@@ -1,0 +1,38 @@
+[
+  {
+    "trainNumber": "12423",
+    "trainName": "Dibrugarh - New Delhi Rajdhani",
+    "departure": "2026-12-17T23:28:00+05:30",
+    "arrival": "2026-12-18T10:15:00+05:30",
+    "platform": "5",
+    "delayMinutes": 8,
+    "category": "Rajdhani"
+  },
+  {
+    "trainNumber": "12391",
+    "trainName": "Shramjeevi Express",
+    "departure": "2026-12-18T00:45:00+05:30",
+    "arrival": "2026-12-18T11:55:00+05:30",
+    "platform": "2",
+    "delayMinutes": 14,
+    "category": "Superfast"
+  },
+  {
+    "trainNumber": "12310",
+    "trainName": "Patna Tejas Special",
+    "departure": "2026-12-18T01:10:00+05:30",
+    "arrival": "2026-12-18T12:20:00+05:30",
+    "platform": "1",
+    "delayMinutes": 0,
+    "category": "Special"
+  },
+  {
+    "trainNumber": "22456",
+    "trainName": "Mughalsarai - New Delhi Superfast",
+    "departure": "2026-12-18T08:06:00+05:30",
+    "arrival": "2026-12-18T18:10:00+05:30",
+    "platform": "3",
+    "delayMinutes": 0,
+    "category": "Superfast"
+  }
+]

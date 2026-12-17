@@ -1,0 +1,28 @@
+[
+  {
+    "id": "openaq-2561",
+    "name": "DRM Office Danapur, Patna",
+    "city": "Patna",
+    "lat": 25.5882,
+    "lng": 85.0442,
+    "distanceKm": 9.4,
+    "aqi": {
+      "value": 172,
+      "source": "openaq",
+      "fetchedAt": "2026-12-17T19:05:00+05:30",
+      "validAt": "2026-12-17T18:55:00+05:30",
+      "stale": false
+    },
+    "aqiScale": "CPCB",
+    "band": "Moderate",
+    "dominantPollutant": "PM2.5",
+    "pollutants": [
+      { "id": "PM2.5", "avg": 81, "unit": "µg/m³", "subIndex": 172 },
+      { "id": "PM10", "avg": 152, "unit": "µg/m³", "subIndex": 135 },
+      { "id": "NO2", "avg": 46, "unit": "µg/m³", "subIndex": 58 }
+    ],
+    "lastUpdate": "2026-12-17T18:55:00+05:30",
+    "ageMinutes": 18,
+    "includedInRanking": true
+  }
+]

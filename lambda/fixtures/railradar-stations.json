@@ -1,0 +1,10 @@
+[
+  { "code": "PNBE", "name": "Patna Junction", "state": "Bihar" },
+  { "code": "RJPB", "name": "Rajendra Nagar Terminal", "state": "Bihar" },
+  { "code": "DDU", "name": "Pt. Deen Dayal Upadhyaya Jn", "state": "Uttar Pradesh" },
+  { "code": "PRYJ", "name": "Prayagraj Junction", "state": "Uttar Pradesh" },
+  { "code": "CNB", "name": "Kanpur Central", "state": "Uttar Pradesh" },
+  { "code": "NDLS", "name": "New Delhi", "state": "Delhi" },
+  { "code": "ANVT", "name": "Anand Vihar Terminal", "state": "Delhi" },
+  { "code": "GAYA", "name": "Gaya Junction", "state": "Bihar" }
+]

@@ -1,0 +1,22 @@
+{
+  "name": "@foggy/infra",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "synth": "tsc && cdk synth",
+    "deploy": "tsc && cdk deploy --require-approval never",
+    "destroy": "cdk destroy --force"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.173.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "aws-cdk": "^2.173.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

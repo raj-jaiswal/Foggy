@@ -1,0 +1,39 @@
+{
+  "12309": {
+    "trainNumber": "12309",
+    "summary": {
+      "averageArrivalDelayMinutes": 34,
+      "averageDepartureDelayMinutes": 22,
+      "punctualityPercentage": 61
+    },
+    "route": [
+      { "stationCode": "PNBE", "arrivalDelayMinutes": 14, "departureDelayMinutes": 18 },
+      { "stationCode": "DDU", "arrivalDelayMinutes": 34, "departureDelayMinutes": 36 },
+      { "stationCode": "NDLS", "arrivalDelayMinutes": 48, "departureDelayMinutes": 0 }
+    ]
+  },
+  "12345": {
+    "trainNumber": "12345",
+    "summary": {
+      "averageArrivalDelayMinutes": 41,
+      "averageDepartureDelayMinutes": 18,
+      "punctualityPercentage": 54
+    },
+    "route": [
+      { "stationCode": "PNBE", "arrivalDelayMinutes": 12, "departureDelayMinutes": 16 },
+      { "stationCode": "DDU", "arrivalDelayMinutes": 41, "departureDelayMinutes": 42 }
+    ]
+  },
+  "22456": {
+    "trainNumber": "22456",
+    "summary": {
+      "averageArrivalDelayMinutes": 12,
+      "averageDepartureDelayMinutes": 4,
+      "punctualityPercentage": 84
+    },
+    "route": [
+      { "stationCode": "DDU", "arrivalDelayMinutes": 0, "departureDelayMinutes": 4 },
+      { "stationCode": "NDLS", "arrivalDelayMinutes": 16, "departureDelayMinutes": 0 }
+    ]
+  }
+}

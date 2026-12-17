@@ -1,0 +1,45 @@
+{
+  "itineraries": [
+    {
+      "legs": [
+        {
+          "train": { "number": "12309", "name": "Rajendra Nagar - New Delhi Tejas Rajdhani" },
+          "from": { "code": "PNBE", "name": "Patna Jn", "departure": "2026-12-17T19:30:00+05:30" },
+          "to": { "code": "DDU", "name": "Pt. DD Upadhyaya Jn", "arrival": "2026-12-17T22:12:00+05:30" },
+          "durationMinutes": 162,
+          "expectedDelayMinutes": 38,
+          "delayKnown": true,
+          "reliability": "fragile"
+        },
+        {
+          "train": { "number": "12393", "name": "Sampoorna Kranti Express" },
+          "from": { "code": "DDU", "name": "Pt. DD Upadhyaya Jn", "departure": "2026-12-17T23:05:00+05:30" },
+          "to": { "code": "NDLS", "name": "New Delhi", "arrival": "2026-12-18T08:55:00+05:30" },
+          "durationMinutes": 590,
+          "expectedDelayMinutes": 10,
+          "delayKnown": true,
+          "reliability": "solid"
+        }
+      ],
+      "transfers": [
+        {
+          "station": { "code": "DDU", "name": "Pt. DD Upadhyaya Jn" },
+          "waitMinutes": 53,
+          "risk": "high",
+          "incomingDelayMinutes": 38,
+          "connectionProbability": 42,
+          "backup": {
+            "trainNumber": "12423",
+            "trainName": "Dibrugarh - New Delhi Rajdhani",
+            "departure": "2026-12-17T23:28:00+05:30",
+            "arrival": "2026-12-18T10:15:00+05:30",
+            "date": "2026-12-17",
+            "platform": "5"
+          }
+        }
+      ],
+      "overallRisk": "high",
+      "recommended": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "weather": {
+    "tempC": 14.4,
+    "summary": "Haze and mist",
+    "code": "fog",
+    "rainInMin": 0,
+    "estimated": false
+  },
+  "aqi": {
+    "value": 204,
+    "band": "poor",
+    "bandLabel": "Poor",
+    "estimated": false,
+    "source": "CPCB",
+    "updatedAt": "2026-12-17T18:50:00+05:30"
+  }
+}

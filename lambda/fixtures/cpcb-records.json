@@ -1,0 +1,118 @@
+{
+  "total": 16,
+  "count": 16,
+  "records": [
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "DRM Office Danapur, Patna - BSPCB",
+      "last_update": "17-12-2026 19:01:00",
+      "latitude": "25.5882", "longitude": "85.0442",
+      "pollutant_id": "PM2.5", "min_value": "64", "max_value": "94", "avg_value": "80"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "DRM Office Danapur, Patna - BSPCB",
+      "last_update": "17-12-2026 19:01:00",
+      "latitude": "25.5882", "longitude": "85.0442",
+      "pollutant_id": "PM10", "min_value": "110", "max_value": "182", "avg_value": "154"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "DRM Office Danapur, Patna - BSPCB",
+      "last_update": "17-12-2026 19:01:00",
+      "latitude": "25.5882", "longitude": "85.0442",
+      "pollutant_id": "NO2", "min_value": "34", "max_value": "62", "avg_value": "48"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "DRM Office Danapur, Patna - BSPCB",
+      "last_update": "17-12-2026 19:01:00",
+      "latitude": "25.5882", "longitude": "85.0442",
+      "pollutant_id": "CO", "min_value": "0.8", "max_value": "1.6", "avg_value": "1.2"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Planetarium Complex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:52:00",
+      "latitude": "25.6098", "longitude": "85.1294",
+      "pollutant_id": "PM2.5", "min_value": "74", "max_value": "112", "avg_value": "94"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Planetarium Complex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:52:00",
+      "latitude": "25.6098", "longitude": "85.1294",
+      "pollutant_id": "PM10", "min_value": "142", "max_value": "210", "avg_value": "188"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Planetarium Complex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:52:00",
+      "latitude": "25.6098", "longitude": "85.1294",
+      "pollutant_id": "NO2", "min_value": "42", "max_value": "74", "avg_value": "58"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Planetarium Complex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:52:00",
+      "latitude": "25.6098", "longitude": "85.1294",
+      "pollutant_id": "SO2", "min_value": "12", "max_value": "26", "avg_value": "19"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Govt. High School Shikarpur, Patna - BSPCB",
+      "last_update": "17-12-2026 18:45:00",
+      "latitude": "25.5964", "longitude": "85.2094",
+      "pollutant_id": "PM2.5", "min_value": "88", "max_value": "132", "avg_value": "114"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Govt. High School Shikarpur, Patna - BSPCB",
+      "last_update": "17-12-2026 18:45:00",
+      "latitude": "25.5964", "longitude": "85.2094",
+      "pollutant_id": "PM10", "min_value": "164", "max_value": "238", "avg_value": "204"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Govt. High School Shikarpur, Patna - BSPCB",
+      "last_update": "17-12-2026 18:45:00",
+      "latitude": "25.5964", "longitude": "85.2094",
+      "pollutant_id": "OZONE", "min_value": "22", "max_value": "46", "avg_value": "34"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Muradpur, Patna - BSPCB",
+      "last_update": "17-12-2026 15:00:00",
+      "latitude": "25.6202", "longitude": "85.1578",
+      "pollutant_id": "PM2.5", "min_value": "52", "max_value": "74", "avg_value": "64"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Muradpur, Patna - BSPCB",
+      "last_update": "17-12-2026 15:00:00",
+      "latitude": "25.6202", "longitude": "85.1578",
+      "pollutant_id": "PM10", "min_value": "94", "max_value": "136", "avg_value": "116"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "Muradpur, Patna - BSPCB",
+      "last_update": "17-12-2026 15:00:00",
+      "latitude": "25.6202", "longitude": "85.1578",
+      "pollutant_id": "NO2", "min_value": "28", "max_value": "44", "avg_value": "36"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "IGSC Planetarium Annex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:40:00",
+      "latitude": "25.6114", "longitude": "85.1260",
+      "pollutant_id": "PM2.5", "min_value": "90", "max_value": "118", "avg_value": "104"
+    },
+    {
+      "country": "India", "state": "Bihar", "city": "Patna",
+      "station": "IGSC Planetarium Annex, Patna - BSPCB",
+      "last_update": "17-12-2026 18:40:00",
+      "latitude": "25.6114", "longitude": "85.1260",
+      "pollutant_id": "PM10", "min_value": "140", "max_value": "188", "avg_value": "162"
+    }
+  ]
+}

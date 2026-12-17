@@ -1,0 +1,148 @@
+{
+  "12309": {
+    "trainNumber": "12309",
+    "trainName": "Rajendra Nagar - New Delhi Tejas Rajdhani",
+    "delayMinutes": 38,
+    "isLive": true,
+    "trackingMode": "gps",
+    "lastUpdatedAt": "2026-12-17T19:07:00+05:30",
+    "status": "running",
+    "currentLocation": {
+      "stationCode": "BXR",
+      "stationName": "Buxar",
+      "distanceFromOriginKm": 122,
+      "speedKmh": 64,
+      "delayMinutes": 38,
+      "note": "14 km before DDU"
+    },
+    "previousHalt": { "stationCode": "PNBE", "stationName": "Patna Jn" },
+    "nextHalt": { "stationCode": "DDU", "stationName": "Pt. DD Upadhyaya Jn", "distanceKm": 14 },
+    "route": [
+      {
+        "stationCode": "PNBE",
+        "stationName": "Patna Jn",
+        "sequence": 2,
+        "isHalt": true,
+        "status": "departed",
+        "scheduledArrival": "2026-12-17T19:20:00+05:30",
+        "scheduledDeparture": "2026-12-17T19:30:00+05:30",
+        "delayDeparture": 26,
+        "platform": "4",
+        "platformChangedFrom": "2"
+      },
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. DD Upadhyaya Jn",
+        "sequence": 3,
+        "isHalt": true,
+        "status": "upcoming",
+        "scheduledArrival": "2026-12-17T22:12:00+05:30",
+        "scheduledDeparture": "2026-12-17T22:22:00+05:30",
+        "delayArrival": 38,
+        "platform": "4",
+        "platformChangedFrom": "2"
+      }
+    ],
+    "exceptions": []
+  },
+  "12345": {
+    "trainNumber": "12345",
+    "trainName": "Saraighat Morning Express",
+    "delayMinutes": 38,
+    "isLive": true,
+    "trackingMode": "gps",
+    "lastUpdatedAt": "2026-12-17T19:07:00+05:30",
+    "status": "running",
+    "currentLocation": {
+      "stationCode": "DLN",
+      "stationName": "Dildarnagar",
+      "distanceFromOriginKm": 198,
+      "speedKmh": 58,
+      "delayMinutes": 38,
+      "note": "14 km before DDU"
+    },
+    "previousHalt": { "stationCode": "PNBE", "stationName": "Patna Jn" },
+    "nextHalt": { "stationCode": "DDU", "stationName": "Pt. DD Upadhyaya Jn", "distanceKm": 14 },
+    "route": [
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. DD Upadhyaya Jn",
+        "sequence": 2,
+        "isHalt": true,
+        "status": "upcoming",
+        "scheduledArrival": "2026-12-17T07:12:00+05:30",
+        "scheduledDeparture": "2026-12-17T07:20:00+05:30",
+        "delayArrival": 38,
+        "platform": "4",
+        "platformChangedFrom": "2"
+      }
+    ],
+    "exceptions": []
+  },
+  "22456": {
+    "trainNumber": "22456",
+    "trainName": "Mughalsarai - New Delhi Superfast",
+    "delayMinutes": 0,
+    "isLive": true,
+    "trackingMode": "schedule",
+    "lastUpdatedAt": "2026-12-17T19:06:00+05:30",
+    "status": "not-started",
+    "route": [
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. DD Upadhyaya Jn",
+        "sequence": 1,
+        "isHalt": true,
+        "status": "scheduled",
+        "scheduledDeparture": "2026-12-17T08:06:00+05:30",
+        "delayDeparture": 0,
+        "platform": "3"
+      }
+    ],
+    "exceptions": []
+  },
+  "12393": {
+    "trainNumber": "12393",
+    "trainName": "Sampoorna Kranti Express",
+    "delayMinutes": 10,
+    "isLive": true,
+    "trackingMode": "gps",
+    "lastUpdatedAt": "2026-12-17T19:08:00+05:30",
+    "status": "running",
+    "route": [
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. DD Upadhyaya Jn",
+        "sequence": 3,
+        "isHalt": true,
+        "status": "upcoming",
+        "scheduledDeparture": "2026-12-17T23:05:00+05:30",
+        "delayDeparture": 10,
+        "platform": "6"
+      }
+    ],
+    "exceptions": []
+  },
+  "12423": {
+    "trainNumber": "12423",
+    "trainName": "Dibrugarh - New Delhi Rajdhani",
+    "delayMinutes": 8,
+    "isLive": false,
+    "trackingMode": "schedule",
+    "lastUpdatedAt": "2026-12-17T19:00:00+05:30",
+    "status": "not-started",
+    "route": [
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. DD Upadhyaya Jn",
+        "sequence": 1,
+        "isHalt": true,
+        "status": "scheduled",
+        "scheduledDeparture": "2026-12-17T23:28:00+05:30",
+        "delayDeparture": 8,
+        "platform": "5"
+      }
+    ],
+    "exceptions": []
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "trainNumber": "12309",
+    "trainName": "Rajendra Nagar - New Delhi Tejas Rajdhani",
+    "fromCode": "RJPB",
+    "toCode": "NDLS",
+    "routeLabel": "Rajendra Nagar - New Delhi"
+  },
+  {
+    "trainNumber": "12345",
+    "trainName": "Saraighat Morning Express",
+    "fromCode": "PNBE",
+    "toCode": "DDU",
+    "routeLabel": "Patna Jn - Mughalsarai (DDU)"
+  },
+  {
+    "trainNumber": "22456",
+    "trainName": "Mughalsarai - New Delhi Superfast",
+    "fromCode": "DDU",
+    "toCode": "NDLS",
+    "routeLabel": "Mughalsarai (DDU) - New Delhi"
+  },
+  {
+    "trainNumber": "12393",
+    "trainName": "Sampoorna Kranti Express",
+    "fromCode": "RJPB",
+    "toCode": "NDLS",
+    "routeLabel": "Rajendra Nagar - New Delhi"
+  },
+  {
+    "trainNumber": "12423",
+    "trainName": "Dibrugarh - New Delhi Rajdhani",
+    "fromCode": "DDU",
+    "toCode": "NDLS",
+    "routeLabel": "Mughalsarai (DDU) - New Delhi"
+  },
+  {
+    "trainNumber": "12391",
+    "trainName": "Shramjeevi Express",
+    "fromCode": "PNBE",
+    "toCode": "NDLS",
+    "routeLabel": "Patna Jn - New Delhi"
+  }
+]
