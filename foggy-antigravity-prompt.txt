@@ -1,0 +1,1145 @@
+# BUILD "FOGGY": A WINTER FOG COMPANION FOR ONE PERSON'S MORNING
+
+You are building a complete, deployable web application called Foggy, for an AWS hackathon on the theme "Build for winter". You have three days of a small team's time and heavy AI assistance. Read this entire brief before writing code, then build in the order given in Section 13. Do not skip Section 14: the acceptance criteria are the definition of done.
+
+---
+
+## 1. WHAT YOU ARE BUILDING
+
+Foggy answers three questions that a winter fog morning creates for one person, using live public data:
+
+1. **Connection watch.** "I am on train A, I change at station X to train B. Do I still make it?" Foggy returns a verdict, a probability, and the exact wall-clock minute at which the connection becomes impossible, plus the backup train that still works.
+2. **Departure watch.** "I have a 09:00 exam at this place. When do I leave, and when do I wake?" Foggy computes leave-by and wake-by from real travel time and real visibility, re-checks as the morning develops, and can move the alarm earlier.
+3. **Air window.** "I want 90 minutes of outdoor practice. When today is the air cleanest?" Foggy ranks stations near a place by Indian AQI and freshness, then names the best slots with reasons.
+
+These are not three apps. They are one product with one engine and one visual language. Every screen is about a named person's named morning. There is no city dashboard, no map of India, no admin panel.
+
+**The tone:** playful in the copy, calm in the design. Foggy talks like a friend who happens to know the train timetable. It never uses emoji, never exclamation marks, never marketing words, and always names a time, a place or a number.
+
+---
+
+## 2. NON-NEGOTIABLE CONSTRAINTS
+
+- **One repo, one deploy.** A single Git repository containing the frontend and the infrastructure. `npm run deploy` must produce a working URL from a clean AWS account.
+- **Serverless on AWS, and AWS must do real work.** Every external API call happens inside AWS Lambda. The browser never holds an API key and never calls a third-party API directly.
+- **Region:** `ap-south-1` (Mumbai) for everything except Bedrock, which uses a cross-region inference profile if a model is not available there.
+- **No database servers, no containers, no Kubernetes.** DynamoDB only.
+- **Free tier first.** Every service chosen must fit the AWS free tier at demo volume, and every third-party API must be free or generously free.
+- **No login for the demo.** A device id in `localStorage` identifies the user. Cognito is out of scope.
+- **Demo mode is mandatory.** `DATA_MODE=fixtures` must render every screen from recorded JSON with no network. This is how the video survives a bad conference wifi.
+- **Mobile-first.** The primary viewport is a 390x844 phone. Desktop is the same single column, centred, with a maximum width of 680px.
+- **Light mode only.** No dark theme.
+- **TypeScript everywhere, strict mode on.** No `any` in exported types.
+
+---
+
+## 3. THE STACK, EXACTLY
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Frontend | Next.js 15, App Router, TypeScript, `output: 'export'` | Static export, no SSR, no server actions |
+| Styling | Tailwind CSS v4 with CSS variables for the design tokens | No component library, no shadcn, no MUI package |
+| Charts | Hand-written SVG | No chart library: the fog curve is a path, not a dependency |
+| Hosting | S3 + CloudFront, two origins | Static site and share images |
+| API | API Gateway HTTP API, Lambda proxy integration | CORS configured at the API level |
+| Compute | AWS Lambda, Node.js 20, ESM, bundled with esbuild via CDK `NodejsFunction` | One handler per route group, not per route |
+| Data | DynamoDB, single table, on-demand billing | TTL on cache items |
+| Scheduling | EventBridge Scheduler, timezone `Asia/Kolkata` | One-off schedules for wake times and re-checks |
+| Periodic work | EventBridge rule, every 10 minutes | Refreshes caches for active watches |
+| Email | SES, verified sender, sandbox recipients | No SMS: Indian SMS needs DLT registration |
+| Narration | Amazon Bedrock, optional, with a deterministic template fallback | The UI must render without it |
+| Secrets | SSM Parameter Store, `SecureString` | Never in the frontend bundle, never in git |
+| Infra as code | AWS CDK v2, TypeScript, one stack named `FoggyStack` | `RemovalPolicy.DESTROY` everywhere for easy teardown |
+| Observability | CloudWatch custom metrics plus one dashboard | Source latency, failures, calls used |
+
+Do not substitute Next.js server components that fetch at request time: the app is statically exported and fetches from the API at runtime in the browser.
+
+---
+
+## 4. REPOSITORY LAYOUT
+
+Create exactly this structure. Names matter because the acceptance criteria refer to them.
+
+```
+foggy/
+  package.json                     # workspaces: web, infra
+  README.md
+  .env.example
+  web/
+    next.config.ts                 # output: 'export', images.unoptimized
+    tailwind.config.ts             # tokens from Section 10
+    src/
+      app/
+        layout.tsx                 # fonts, tokens, shell
+        page.tsx                   # S1 Today
+        curve/page.tsx             # S2 Fog curve
+        watch/new/page.tsx         # S3 fork
+        watch/connection/new/page.tsx    # S4 setup
+        watch/[id]/page.tsx        # S5 verdict, S7 trip mode when live
+        watch/[id]/alternatives/page.tsx # S6
+        watch/departure/new/page.tsx     # S8
+        watch/[id]/wake/page.tsx   # S9, S10 re-check history
+        air/page.tsx               # S11 stations
+        air/window/page.tsx        # S12 planner
+        air/station/[id]/page.tsx  # S13 detail
+        settings/page.tsx          # S14
+        sources/page.tsx           # S15
+      components/
+        FogDial.tsx  FogCurve.tsx  VerdictBar.tsx  LegTimeline.tsx
+        StationRow.tsx  SlotRow.tsx  StateBlock.tsx  AppBar.tsx
+        Rule.tsx  NumberBig.tsx  Skeleton.tsx
+      lib/
+        api.ts                     # typed fetch wrapper, base URL from env
+        types.ts                   # the contracts in Section 6, copied verbatim
+        format.ts                  # time, duration, metres, AQI formatting
+        device.ts                  # device id, localStorage
+        ics.ts                     # calendar file generation, client-side
+  infra/
+    bin/foggy.ts
+    lib/foggy-stack.ts             # the whole stack
+    lib/lambdas.ts                 # function definitions and env wiring
+    cdk.json
+  lambda/
+    api/index.ts                   # router for every HTTP route
+    engine/tick.ts                 # EventBridge 10-minute refresh
+    engine/wake.ts                 # EventBridge Scheduler target
+    engine/share.ts                # renders the share PNG (P2)
+    adapters/
+      openMeteo.ts  openMeteoAir.ts  railRadar.ts  cpcb.ts  openaq.ts
+      mappls.ts  osrm.ts  fixtures.ts
+    core/
+      fogBand.ts  connection.ts  wake.ts  airWindow.ts  aqi.ts  foggyScore.ts
+      cache.ts  quota.ts  errors.ts  log.ts
+    fixtures/                      # committed sample responses, see Section 8
+```
+
+Keep every adapter and every engine function free of AWS SDK imports except `cache.ts`. That keeps them unit-testable with plain Node.
+
+---
+
+## 5. KEYS AND ENVIRONMENT
+
+Create these SSM parameters before deploying, and read them in Lambda at cold start with `@aws-sdk/client-ssm`. Cache the values in module scope.
+
+| Env var | SSM parameter | How to get it | How it is sent |
+|---|---|---|---|
+| `RAILRADAR_API_KEY` | `/foggy/railradar-key` | Sign up at `railradar.in/docs/quickstart` with Google or email, open the developer dashboard, enter a mobile number to activate, copy the key | `Authorization: Bearer <key>` |
+| `DATA_GOV_API_KEY` | `/foggy/datagov-key` | Free account at `data.gov.in`, API key from the account page | `?api-key=<key>` query parameter |
+| `OPENAQ_API_KEY` | `/foggy/openaq-key` | Sign up at `explore.openaq.org`, key in account settings | `X-API-Key: <key>` header |
+| `MAPPLS_KEY` | `/foggy/mappls-key` | Console at `developers.mappls.world`, create a project, create a key; it is shown once | `X-Mappls-Key: <key>` header |
+| `SES_FROM_ADDRESS` | `/foggy/ses-from` | AWS console, SES in `ap-south-1`, verify the address | n/a |
+
+Non-secret environment, set on the Lambda by CDK:
+
+```
+DATA_MODE=live                 # or fixtures
+FIXTURES_BUCKET=foggy-fixtures-<account>-<region>
+TABLE_NAME=Foggy
+RAILRADAR_MONTHLY_QUOTA=500
+BEDROCK_ENABLED=false
+```
+
+Critical notes on keys:
+
+- **OpenAQ sends no CORS headers.** A browser call fails. It must go through Lambda. This is the mistake that costs an afternoon.
+- **Open-Meteo needs no key at all.** Do not invent one. Free for non-commercial use up to about 10,000 calls a day, attribution required.
+- **Mappls keys:** publishable keys start `mpk_`, secret keys `msk_`. Use the secret key in Lambda and never ship either to the browser.
+- **Never log a key.** Redact any header value in error logs to its first four characters.
+- **`.env.example`** lists the same names with empty values and a one-line comment each. It is committed; `.env` is not.
+
+---
+
+## 6. DATA CONTRACTS
+
+Create `web/src/lib/types.ts` and import the same file into the Lambda code (a symlink or a shared `packages/types` workspace is fine). These types are the contract between the browser and the API. Do not change field names.
+
+```ts
+export type FogBand = 'clear' | 'mist' | 'fog' | 'moderate' | 'dense' | 'very_dense';
+export type Verdict = 'safe' | 'tight' | 'blocked';
+export type WatchKind = 'connection' | 'departure' | 'air';
+export type SourceName = 'open-meteo' | 'open-meteo-air' | 'railradar' | 'cpcb' | 'openaq' | 'mappls' | 'osrm' | 'fixture';
+
+export interface Reading<T> {
+  value: T | null;
+  source: SourceName;
+  fetchedAt: string;      // ISO 8601 with offset
+  validAt: string | null; // the time the value describes, when known
+  stale: boolean;         // true when older than the adapter's freshness limit
+  note?: string;          // short human explanation when value is null
+}
+
+export interface VisibilityPoint {
+  t: string;              // ISO hour, Asia/Kolkata
+  meters: number;
+  band: FogBand;
+}
+
+export interface FogCurve {
+  place: { lat: number; lng: number; label: string };
+  points: VisibilityPoint[];
+  fogWindows: { start: string; end: string; worstMeters: number; worstAt: string }[];
+  clearsAt: string | null;
+  sunrise: string | null;
+  sunset: string | null;
+  reading: Reading<number>;   // current visibility in metres
+}
+
+export interface TrainLeg {
+  trainNumber: string;
+  trainName: string;
+  fromCode: string; fromName: string;
+  toCode: string; toName: string;
+  scheduledDeparture: string;   // ISO
+  scheduledArrival: string;     // ISO
+  expectedArrival: string | null;
+  delayMinutes: number | null;
+  delayKnown: boolean;
+  platform: string | null;
+  platformChangedFrom: string | null;
+  reliability: 'solid' | 'fragile' | 'unknown';
+  lastReportAt: string | null;
+  positionNote: string | null;  // "14 km before DDU"
+}
+
+export interface ConnectionVerdict {
+  id: string;
+  kind: 'connection';
+  leg1: TrainLeg;
+  leg2: TrainLeg;
+  interchange: { code: string; name: string };
+  walkMinutes: number;
+  boardingBuffer: number;
+  marginMinutes: number;
+  probability: number;            // 1..99
+  verdict: Verdict;
+  impossibleAt: string;           // ISO, the wall-clock minute the connection dies
+  verdictLine: string;            // "This connection dies at 07:42."
+  reasons: { label: string; detail: string }[];
+  confidence: { level: 'high' | 'fair' | 'low'; reason: string };
+  backups: BackupTrain[];
+  fogBandOnApproach: FogBand;
+  computedAt: string;
+}
+
+export interface BackupTrain {
+  trainNumber: string; trainName: string;
+  departure: string; arrival: string;
+  platform: string | null;
+  arrivesLaterMinutes: number;
+  note: string;                   // "same station, no change"
+}
+
+export interface WakePlan {
+  id: string;
+  kind: 'departure';
+  label: string;                  // "Paper 2, 09:00"
+  place: { lat: number; lng: number; label: string };
+  deadline: string;               // ISO
+  mode: 'two-wheeler' | 'car' | 'auto';
+  travelMinutes: number;
+  fogExtraMinutes: number;
+  bufferMinutes: number;
+  prepMinutes: number;
+  leaveBy: string;                // ISO
+  wakeBy: string;                 // ISO
+  previousWakeBy: string | null;  // to compute the delta
+  deltaMinutes: number | null;
+  visibilityAtDeparture: Reading<number>;
+  clearsAt: string | null;
+  confidence: { level: 'high' | 'fair' | 'low'; reason: string };
+  reasons: { label: string; detail: string }[];
+  computedAt: string;
+}
+
+export interface AirStation {
+  id: string;
+  name: string;
+  city: string;
+  lat: number; lng: number;
+  distanceKm: number;
+  aqi: Reading<number>;
+  aqiScale: 'CPCB' | 'US';
+  band: string;                   // Good | Satisfactory | Moderate | Poor | Very poor | Severe
+  dominantPollutant: string | null;
+  pollutants: { id: string; avg: number; unit: string; subIndex: number | null }[];
+  lastUpdate: string | null;
+  ageMinutes: number | null;
+  includedInRanking: boolean;     // false when stale
+}
+
+export interface AirSlot {
+  start: string; end: string;
+  score: number;                  // lower is better
+  aqi: number;
+  aqiScale: 'CPCB' | 'US';
+  windKph: number;
+  visibilityMeters: number;
+  reason: string;
+}
+
+export interface AirWindow {
+  place: { lat: number; lng: number; label: string };
+  durationMinutes: number;
+  activity: 'fielding' | 'batting' | 'running';
+  best: AirSlot | null;
+  slots: AirSlot[];
+  caveat: string;
+  stations: AirStation[];
+  computedAt: string;
+}
+
+export interface SourceHealth {
+  source: SourceName;
+  ok: boolean;
+  lastSuccessAt: string | null;
+  lastErrorAt: string | null;
+  lastErrorCode: string | null;
+  latencyMs: number | null;
+  callsThisMonth: number | null;
+  quota: number | null;
+  mode: 'live' | 'fixtures';
+}
+
+export interface ApiError {
+  ok: false;
+  error: { code: string; message: string; retryable: boolean; source?: SourceName };
+}
+
+export type ApiResult<T> = ({ ok: true } & T) | ApiError;
+```
+
+Every successful response also carries `reading` metadata for each source it used, so the UI can always show freshness. Never return a bare number with no provenance.
+
+---
+
+## 7. THE EXACT APIS
+
+Implement one adapter per source in `lambda/adapters/`. Each adapter exports `fetchX(input, ctx)` and returns a normalised object plus a `Reading`. Each adapter must (a) support fixtures, (b) record the fixture on the first live success, (c) emit a CloudWatch metric, (d) never throw a raw provider error upward.
+
+Every adapter records fixtures to S3 at `fixtures/<yyyy-mm-dd>/<source>/<sha1(url+body)>.json` with the raw response body and a small metadata header. In `DATA_MODE=fixtures` the adapter reads from `lambda/fixtures/` (committed) first, then S3.
+
+### 7.1 Open-Meteo forecast: visibility, temperature, wind
+
+No key. CORS is allowed, but call it from Lambda so the cache is shared.
+
+```
+GET https://api.open-meteo.com/v1/forecast
+  ?latitude={lat}
+  &longitude={lng}
+  &hourly=visibility,temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,precipitation,weather_code
+  &daily=sunrise,sunset
+  &timezone=Asia%2FKolkata
+  &forecast_days=2
+```
+
+Response shape (real, verified 2026-12-17, Patna):
+
+```json
+{ "latitude":25.6239, "longitude":85.108696, "timezone":"Asia/Kolkata",
+  "hourly_units":{"time":"iso8601","visibility":"m","temperature_2m":"°C","wind_speed_10m":"km/h","weather_code":"wmo code"},
+  "hourly":{ "time":["2026-12-17T00:00", "..."],
+             "visibility":[5800.00, 5800.00, 4380.00, "..."],
+             "temperature_2m":[12.5, 12.3, "..."],
+             "relative_humidity_2m":[79, 81, "..."],
+             "dew_point_2m":[8.9, 9.2, "..."],
+             "wind_speed_10m":[0.4, 1.0, "..."],
+             "weather_code":[45, 45, "..."] },
+  "daily":{ "sunrise":["2026-12-17T06:31"], "sunset":["2026-12-17T17:02"] } }
+```
+
+Rules:
+- `visibility` is metres and can be `null` for some hours. Skip nulls; never coerce to zero.
+- `weather_code` 45 means fog, 48 means depositing rime fog. Use it only as a hint; visibility is the source of truth.
+- The `time` values are local to `Asia/Kolkata` with no offset. Append `+05:30` before parsing.
+- Cache 15 minutes per rounded coordinate (3 decimal places).
+- Attribution: the sources screen must credit "Open-Meteo (CC-BY 4.0)".
+
+### 7.2 Open-Meteo air quality
+
+No key.
+
+```
+GET https://air-quality-api.open-meteo.com/v1/air-quality
+  ?latitude={lat}&longitude={lng}
+  &hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi,european_aqi
+  &timezone=Asia%2FKolkata&forecast_days=2
+```
+
+Verified values today in Patna: `pm2_5` 189.1 µg/m³, `pm10` 192.3 µg/m³, `us_aqi` 204 to 216, `european_aqi` 78 to 120.
+
+Rules: this is **US AQI**, not Indian AQI. Label it `aqiScale: 'US'` and show the words "US AQI" wherever it appears. Cache 20 minutes.
+
+### 7.3 RailRadar: live trains, schedules, delay history, station boards, journey planning
+
+Base `https://api.railradar.in`. Auth `Authorization: Bearer <RAILRADAR_API_KEY>`. Every response uses the envelope:
+
+```json
+{ "success": true, "data": { }, "meta": { "traceId":"...", "timestamp":"2026-11-02T14:02:28+05:30", "executionTime":21, "source":"hybrid" } }
+```
+
+**Live running status** (the core call):
+
+```
+GET https://api.railradar.in/v1/trains/{number}/live?date=YYYY-MM-DD&haltsOnly=true
+```
+
+Fields you must read: `data.delayMinutes`, `data.isLive`, `data.trackingMode`, `data.lastUpdatedAt`, `data.status` (`running`, `not-started`, `completed`, `cancelled`), `data.currentLocation.{stationCode,stationName,distanceFromOriginKm,speedKmh,delayMinutes}`, `data.previousHalt`, `data.nextHalt`, `data.route[]` where each stop has `stationCode`, `stationName`, `sequence`, `isHalt`, `status`, `scheduledArrival`, `scheduledDeparture`, `actualArrival`, `actualDeparture`, `delayArrival`, `delayDeparture`, `platform`, `distance`, `provenance`, and `data.exceptions[]` for cancellations, diversions and reschedules.
+
+**Schedule** (for building a connection and finding the interchange):
+
+```
+GET https://api.railradar.in/v1/trains/{number}
+```
+
+**Historical delay profile** (for the fog punctuality line and as the fallback when live data is missing):
+
+```
+GET https://api.railradar.in/v1/trains/{number}/delay
+```
+
+Returns `data.summary.{averageArrivalDelayMinutes, averageDepartureDelayMinutes, punctualityPercentage}` and `data.route[]` with `arrivalDelayMinutes` / `departureDelayMinutes` per station.
+
+**Station live board** (for the interchange platform and the fog board):
+
+```
+GET https://api.railradar.in/v1/stations/{code}/live?hours=4
+```
+
+Returns `data.trains[]` with `train.{number,name,type,source,destination}`, `stop.{sequence,arrival,departure,day,platform,isHalt}` and `live.{type,startDate,expectedArrivalTime,expectedDepartureTime,delayMinutes}` where `live.type` is one of `at-station`, `upcoming`, `not-started`, `departed`, `cancelled`, `scheduled`.
+
+**Trains between stations** (for alternatives):
+
+```
+GET https://api.railradar.in/v1/trains/between/{from}/{to}?date=YYYY-MM-DD&live=true
+```
+
+**Journey planner** (the best call in the API, and the source of backups):
+
+```
+POST https://api.railradar.in/v1/journeys/plan
+Content-Type: application/json
+
+{ "stops": [ { "station": "PNBE" }, { "station": "NDLS" } ],
+  "date": "2026-12-18",
+  "minTransferMinutes": 60,
+  "maxTransfers": 1,
+  "departAfter": "05:00",
+  "arriveBefore": "22:00",
+  "windowHours": 12 }
+```
+
+Response highlights per itinerary: `legs[].{train.number, train.name, from.code, from.departure, to.code, to.arrival, durationMinutes, expectedDelayMinutes, delayKnown, reliability}` and `transfers[].{station.code, waitMinutes, risk, incomingDelayMinutes, connectionProbability, nightWaitMinutes, overnightHalt, backup.{trainNumber, trainName, departure, date}, changeStations.{from,to,transitMinutes,distanceKm}}`, plus `overallRisk`, `overallReliability`, `recommended`.
+
+**Station search** (for the input fields):
+
+```
+GET https://api.railradar.in/v1/lookup/search/stations?q={query}&limit=10
+```
+
+**Cancellations and diversions** (check before recommending any backup):
+
+```
+GET https://api.railradar.in/v1/trains/exceptions?type=all
+```
+
+Error codes you must handle by name, not by guessing from the status code:
+
+| Status | Code | What the UI says |
+|---|---|---|
+| 404 | `TRAIN_NOT_FOUND` | "No train with that number. Check it and try again." |
+| 404 | `STATION_NOT_FOUND` | "No station with that code." |
+| 422 | `TRAIN_NOT_RUNNING` | "That train doesn't run on {date}." |
+| 403 | `HISTORICAL_NOT_INCLUDED` | "Only the last 30 days are available." |
+| 400 | `VALIDATION_ERROR` | "That date or station isn't valid." |
+| 429 | quota exceeded | "Rail data is paused for today's quota. Showing the last known state." |
+
+**Quota discipline, which is the single most important engineering decision in this project:** the free plan allows 500 requests per month at 30 per minute. Implement `core/quota.ts` with a DynamoDB counter keyed by `QUOTA#RAILRADAR#<yyyy-mm>`. Before every RailRadar call, increment and check. At 460 calls, stop calling and serve cache only, with a visible "quota guard" badge on the sources screen. Never poll a train more often than every 3 minutes, and never from the browser.
+
+### 7.4 CPCB real-time AQI on data.gov.in
+
+```
+GET https://api.data.gov.in/resource/3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69
+  ?api-key={DATA_GOV_API_KEY}&format=json&limit=1000&offset=0
+```
+
+Returns `records[]` where each record is one station and one pollutant:
+
+```json
+{ "country":"India", "state":"Bihar", "city":"Motihari",
+  "station":"Gandak Colony, Motihari - BSPCB",
+  "last_update":"17-12-2026 15:00:00",
+  "latitude":"26.63086", "longitude":"84.90051",
+  "pollutant_id":"PM2.5", "min_value":"118", "max_value":"118", "avg_value":"118" }
+```
+
+Rules:
+- The dataset has roughly 4,000 rows nationally. Page with `limit`/`offset` until `count` is exhausted, then cache the whole set for 20 minutes and filter by distance in Lambda. Do not try to use `filters`: it is undocumented and unreliable.
+- `last_update` format is `DD-MM-YYYY HH:mm:ss` in IST. Parse it explicitly; `new Date()` will fail on it.
+- Rows with `avg_value` of `"NA"` or empty are dropped.
+- `pollutant_id` values include `PM2.5`, `PM10`, `NO2`, `SO2`, `CO`, `OZONE`, `NH3`, `PB`.
+- Compute Indian AQI per station with `core/aqi.ts` (Section 9.5). Never display the raw pollutant average as an AQI.
+
+### 7.5 OpenAQ v3 (fallback and freshness cross-check)
+
+```
+GET https://api.openaq.org/v3/locations?coordinates={lat},{lng}&radius=25000&limit=20
+GET https://api.openaq.org/v3/locations/{id}/latest
+```
+
+Header `X-API-Key: {OPENAQ_API_KEY}`. The latest endpoint returns `results[]` with `sensorsId`, `locationsId`, `value`, `datetime.{utc,local}` and `coordinates`. Map `parameter.name` of `pm25` and `pm10` to the CPCB computation. Use it when CPCB returns nothing within 25 km, and to sanity-check freshness. Cache 20 minutes. Server-side only.
+
+### 7.6 Mappls live conditions (the cross-check, and the emergency path)
+
+```
+GET https://api.mappls.world/v1/live/conditions?lat={lat}&lng={lng}
+Header: X-Mappls-Key: {MAPPLS_KEY}
+```
+
+Returns `weather.{tempC, summary, code, rainInMin, estimated}` where `code` is one of `clear`, `mostly_clear`, `partly_cloudy`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `showers`, `snow`, `thunderstorm`, `unknown`, and `aqi.{value, band, bandLabel, estimated, source, updatedAt}` where **`value` is on the Indian National AQI scale**. Also `timeZone` and `utcOffsetMin`.
+
+Use it for two things only: (a) a one-line cross-check under the station list ("Mappls reads 204, Poor"), and (b) the fallback for the air screens when CPCB and OpenAQ both fail. When `estimated` is true, say "modelled" next to the number.
+
+### 7.7 OSRM: travel time
+
+```
+GET https://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=false&alternatives=true
+```
+
+Returns `routes[].{duration (seconds), distance (metres)}`. Note the coordinate order: longitude first. No key. Free-flow time only, so label it "free-flow estimate". Cache 6 hours per origin-destination pair. Apply the mode multiplier: two-wheeler 0.85, car 1.0, auto 1.15.
+
+### 7.8 Amazon Bedrock: the one-sentence briefing
+
+Optional, guarded by `BEDROCK_ENABLED`. Prompt the model with the computed numbers only (never raw API responses) and ask for one sentence under 140 characters, no exclamation marks, no emoji, naming a place, a number and a time. If the call fails, is slow (over 2.5s), or returns anything that violates those constraints, use the deterministic template instead:
+
+```
+`{visibilityMeters} m at {placeLabel}. Fog {formsAt ? `forms after ${formsAt}` : 'holds'} and clears by {clearsAt}.`
+```
+
+The screen must render identically in structure whether Bedrock answered or not.
+
+---
+
+## 8. CACHING, FIXTURES, AND FAILURE
+
+### 8.1 DynamoDB single table
+
+Table `Foggy`, partition key `pk` (string), sort key `sk` (string), on-demand, TTL attribute `expiresAt` (epoch seconds).
+
+| Item | pk | sk | TTL |
+|---|---|---|---|
+| Profile | `USER#<deviceId>` | `PROFILE` | none |
+| Watch | `USER#<deviceId>` | `WATCH#<watchId>` | none |
+| Watch state history | `WATCH#<watchId>` | `STATE#<isoTimestamp>` | 30 days |
+| Weather cache | `CACHE#WX#<lat3>,<lng3>` | `CURVE` | 15 min |
+| Air cache | `CACHE#AQ#<lat2>,<lng2>` | `STATIONS` | 20 min |
+| Rail live cache | `CACHE#RAIL#<trainNo>#<date>` | `LIVE` | 3 min |
+| Rail schedule cache | `CACHE#RAIL#<trainNo>` | `SCHEDULE` | 24 h |
+| Journey plan cache | `CACHE#PLAN#<from>#<to>#<date>` | `PLAN` | 60 min |
+| Route cache | `CACHE#ROUTE#<hash>` | `ROUTE` | 6 h |
+| Quota counter | `QUOTA#RAILRADAR#<yyyy-mm>` | `COUNT` | none |
+| Source health | `HEALTH#<source>` | `LATEST` | none |
+
+Every cache read returns `{ value, fetchedAt, stale }`. If a cache item is expired but exists, return it with `stale: true` rather than failing: a 20-minute-old number with an age label beats an error screen.
+
+### 8.2 The freshness limits that decide `stale`
+
+| Data | Fresh within |
+|---|---|
+| Rail live position | 6 minutes |
+| Weather visibility | 90 minutes |
+| Air station reading | 3 hours (older means excluded from ranking) |
+| Travel time | 24 hours |
+
+### 8.3 Error contract
+
+All Lambda responses use:
+
+```json
+{ "ok": false, "error": { "code": "SOURCE_UNAVAILABLE", "message": "RailRadar didn't answer.", "retryable": true, "source": "railradar" } }
+```
+
+Codes: `BAD_INPUT`, `NOT_FOUND`, `SOURCE_UNAVAILABLE`, `SOURCE_TIMEOUT`, `QUOTA_EXHAUSTED`, `NOT_ENOUGH_DATA`, `INTERNAL`.
+
+Rules: a 4xx from a provider maps to `SOURCE_UNAVAILABLE` with the provider's own code in `message`, never a passthrough status. Timeouts are 4 seconds per provider call, one retry with 300ms backoff, then the cached value with `stale: true`. If there is no cached value, the endpoint returns `ok: true` with `value: null` and a `note` explaining why, so the screen can still render. Only return `ok: false` when the whole response is unusable.
+
+### 8.4 Offline behaviour in the browser
+
+The app writes the last successful response for each screen to `localStorage` keyed by route plus device id. On a failed fetch, render the cached payload with a "stale" banner showing its age, and keep the retry button. Never show a blank screen because the network is gone.
+
+### 8.5 Logging
+
+One structured JSON line per request: `{ route, deviceIdHash, sources: [{name, ms, cached, ok}], durationMs }`. No keys, no full response bodies, no personal data. Emit CloudWatch metrics `SourceLatency` and `SourceFailure` with the source name as a dimension, and `RailQuotaUsed`.
+
+---
+
+## 9. THE ENGINE
+
+Six pure functions in `lambda/core/`, each with unit tests. These are the product; the screens are just presentation. Do not put this maths in the frontend.
+
+### 9.1 Visibility to fog band
+
+Fog is defined by visibility, and India's Meteorological Department uses these categories. Use them exactly.
+
+| Visibility | Band | Travel multiplier | Copy |
+|---|---|---|---|
+| >= 5000 m | `clear` | 1.00 | "No fog on your route." |
+| 1000 to 4999 m | `mist` | 1.10 | "Hazy. Add a few minutes." |
+| 500 to 999 m | `fog` | 1.30 | "Fog. Headlights the whole way." |
+| 200 to 499 m | `moderate` | 1.50 | "Moderate fog. Leave earlier than you think." |
+| 50 to 199 m | `dense` | 1.75 | "Dense fog. Do not plan on the usual time." |
+| under 50 m | `very_dense` | 2.00 | "Very dense fog. If you can move it, move it." |
+
+### 9.2 The Foggy score
+
+```
+score = clamp(round(100 - visPenalty - airPenalty - calmPenalty), 0, 100)
+visPenalty  = { clear: 0, mist: 12, fog: 28, moderate: 45, dense: 62, very_dense: 80 }[band]
+airPenalty  = { <=50: 0, <=100: 5, <=200: 10, <=300: 18, <=400: 26, else: 34 }[aqi]   // 0 when aqi is null
+calmPenalty = windKph < 2 ? 8 : 0
+```
+
+Bands: 85 to 100 "Clear run", 65 to 84 "Hazy", 40 to 64 "Fogged", 15 to 39 "Heavy", 0 to 14 "Shut in".
+
+### 9.3 Connection probability and the minute it dies
+
+Inputs: both legs' scheduled times, leg 1's live delay, leg 1's historical average delay at the interchange, the fog band on leg 1's remaining run, the walking minutes between platforms, and the boarding buffer.
+
+```
+baseDelay1   = leg1.delayKnown ? leg1.delayMinutes : (histAvgDelayAtInterchange ?? 12)
+expDelay1    = round(baseDelay1 * fogMultiplier(leg1.fogBandOnApproach))
+expDelay2    = leg2.delayKnown ? leg2.delayMinutes : (histAvgDelay2 ?? 5)
+margin       = (leg2.scheduledDeparture + expDelay2)
+             - (leg1.scheduledArrival + expDelay1)
+             - walkMinutes - boardingBuffer
+sigma        = max(6, 0.25 * expDelay1)
+probability  = clamp(round(100 / (1 + Math.exp(-margin / sigma))), 1, 99)
+impossibleAt = leg2.scheduledDeparture + expDelay2 - walkMinutes - boardingBuffer
+verdict      = probability >= 80 ? 'safe' : probability >= 55 ? 'tight' : 'blocked'
+```
+
+`fogMultiplier` is the travel multiplier from 9.1. Verdict lines, exactly:
+
+- safe: `You'll make it, with {margin} minutes spare.`
+- tight: `Tight. This connection dies at {HH:mm}.`
+- blocked: `This connection dies at {HH:mm}. Take the {backupNumber} at {backupTime}.`
+
+`impossibleAt` must be recomputed on every refresh and rendered as a live countdown when the verdict is tight or blocked. It is a wall-clock time in IST, not a duration.
+
+The three `reasons` entries are always, in this order: the fog band on the approach with its multiplier, the live delay with its age, and the walking plus buffer the user chose.
+
+### 9.4 Wake time
+
+```
+travelMinutes    = round(osrmDurationSeconds / 60 * modeMultiplier * fogMultiplierAtDeparture)
+fogExtraMinutes  = travelMinutes - round(osrmDurationSeconds / 60 * modeMultiplier)
+leaveBy          = deadline - travelMinutes - arrivalBuffer - parkAndWalk
+wakeBy           = leaveBy - prepMinutes
+deltaMinutes     = previousWakeBy ? round((wakeBy - previousWakeBy) / 60000) : null
+```
+
+Defaults: `arrivalBuffer` 15 for "I can't be late", 10 normal, 5 tight; `parkAndWalk` 5; `prepMinutes` 45, remembered per device.
+
+Confidence: `high` when the visibility forecast for the departure hour is flat across three consecutive hours and the travel time is under 24 hours old; `fair` when one of those fails; `low` when the rail or weather source is on cache or the departure hour is more than 12 hours away.
+
+The screen must show the arithmetic that produced the time, not just the time. A wake time nobody can check is a wake time nobody trusts.
+
+### 9.5 Indian AQI from CPCB pollutants
+
+Piecewise linear sub-index per pollutant, then the maximum across pollutants. The composite is valid only with at least three pollutants measured, one of which must be PM2.5 or PM10; otherwise return `null` with the note "not enough pollutants".
+
+```
+I = ((I_hi - I_lo) / (BP_hi - BP_lo)) * (C - BP_lo) + I_lo
+```
+
+| Pollutant | Average | 0-50 | 51-100 | 101-200 | 201-300 | 301-400 | 401-500 |
+|---|---|---|---|---|---|---|---|
+| PM2.5 µg/m³ | 24 h | 0-30 | 31-60 | 61-90 | 91-120 | 121-250 | 250+ |
+| PM10 µg/m³ | 24 h | 0-50 | 51-100 | 101-250 | 251-350 | 351-430 | 430+ |
+| NO2 µg/m³ | 24 h | 0-40 | 41-80 | 81-180 | 181-280 | 281-400 | 400+ |
+| SO2 µg/m³ | 24 h | 0-40 | 41-80 | 81-380 | 381-800 | 801-1600 | 1600+ |
+| CO mg/m³ | 8 h | 0-1 | 1.1-2 | 2.1-10 | 10.1-17 | 17.1-34 | 34+ |
+| O3 µg/m³ | 8 h / 1 h | 0-50 | 51-100 | 101-168 | 169-208 | 209-748 | 748+ |
+| NH3 µg/m³ | 24 h | 0-200 | 201-400 | 401-800 | 801-1200 | 1201-1800 | 1800+ |
+| Pb µg/m³ | 24 h | 0-0.5 | 0.51-1 | 1.1-2 | 2.1-3 | 3.1-3.5 | 3.5+ |
+
+Bands: Good 0-50, Satisfactory 51-100, Moderate 101-200, Poor 201-300, Very poor 301-400, Severe 401-500.
+
+CPCB gives `avg_value` per pollutant, which is the station's reported average; use it directly and do not attempt a rolling 24-hour recomputation. Note in the UI that the number is the station's reported average.
+
+### 9.6 Air window scoring
+
+For each 90-minute slot in the next 12 hours:
+
+```
+score = 0.6 * normalisedAqi + 0.3 * (1000 / max(visibilityMeters, 100)) * 10 + 0.1 * (1 / max(windKph, 1)) * 10
+```
+
+Stations older than 3 hours are excluded from ranking (`includedInRanking: false`) but still returned so the UI can show them greyed with their age. The best slot names its station and its reason: `"11:30 to 13:00. AQI 168 at Danapur, wind picking up, all three stations fresh."`
+
+The `caveat` string is mandatory and always rendered: `"Based on {n} stations within 8 km, {fresh} fresh. Model forecast after {time}."`
+
+### 9.7 Determinism
+
+Every engine function takes an explicit `now: Date` parameter. No `Date.now()` inside. This makes the tests stable and lets the demo replay a recorded morning. Write at least 12 unit tests: the three verdict bands, the `impossibleAt` arithmetic across a midnight boundary, each fog band boundary value, the AQI breakpoints at both ends of every band, and a wake time that moves earlier when fog thickens.
+
+---
+
+## 10. THE DESIGN SYSTEM
+
+Foggy is used at 4:55am by someone half awake. The design is pale, calm and legible, with one warm accent that behaves like a lantern in fog. The playfulness lives in the copy and in the curve, never in decoration.
+
+### 10.1 Tokens
+
+Define these once in `globals.css` as CSS variables and reference them from Tailwind. Nothing else may be used for colour.
+
+```css
+:root {
+  --ink:        #10151A;  /* primary text, headings, icons */
+  --text:       #3C454C;  /* body text */
+  --muted:      #6B757D;  /* labels, units, timestamps, stale numbers */
+  --line:       #E1E4E3;  /* every border and divider, 1px */
+  --surface:    #FFFFFF;  /* cards, inputs, sheets */
+  --bg:         #F6F7F6;  /* page background */
+  --accent:     #B45309;  /* Lantern. primary button, active tab, links, focus ring */
+  --accent-soft:#F0A33A;  /* bars, dots, the risk needle. never text */
+  --accent-tint:#FDF3E5;  /* selected row background, one badge */
+  --safe:       #2F6F4E;  /* safe verdict text and dot only */
+  --blocked:    #A32020;  /* blocked verdict text and dot only */
+  --skel:       #EFF1F2;  /* skeleton blocks */
+  --radius:     8px;
+  --radius-sm:  4px;
+  --shadow-one: 0 1px 2px rgba(16,21,26,0.08), 0 8px 24px rgba(16,21,26,0.06);
+}
+```
+
+Spacing is a 4px grid and only these steps: 4, 8, 12, 16, 24, 32, 48, 64.
+
+### 10.2 Type
+
+Load three Google fonts with `next/font/google`: **Bricolage Grotesque** (600, 700), **Instrument Sans** (400, 500, 600), **IBM Plex Mono** (500).
+
+| Step | Size / line-height | Weight | Family | Used for |
+|---|---|---|---|---|
+| Display | 44 / 46 px | 700 | Bricolage | the Foggy score, the wake time. one per screen |
+| H1 | 30 / 34 px | 700 | Bricolage | screen titles |
+| H2 | 22 / 27 px | 600 | Bricolage | verdict sentences, section heads |
+| H3 | 17 / 22 px | 600 | Instrument | row titles, card titles |
+| Body | 15 / 22 px | 400 | Instrument | everything read in sentences |
+| Small | 13 / 19 px | 400 | Instrument | supporting detail, units |
+| Label | 11 / 15 px | 600 | Instrument, uppercase, 0.08em | field labels, column heads, tags |
+| Data | 15 / 20 px | 500 | IBM Plex Mono, tabular figures | times, metres, AQI, minutes, train numbers |
+
+Headings use `letter-spacing: -0.02em`. Body text is never smaller than 13px.
+
+### 10.3 The eighteen rules
+
+These are instructions. Follow all of them, on every screen, without being asked again.
+
+1. Do not use a gradient anywhere. No gradient backgrounds, hero washes, gradient buttons, gradient text or gradient borders. Flat fills only.
+2. Use exactly one accent colour, `#B45309`. It appears only on the primary button, the active tab indicator, inline links, the focus ring and the risk needle. Nowhere else. Everything else is neutral.
+3. Do not put every element in a rounded card with a shadow. The default container is a flat `--surface` with a 1px `--line` border and 8px radius, no shadow. Exactly one shadowed element may exist per screen: the sticky verdict bar or a bottom sheet.
+4. Do not use pill-shaped chips as filler. Chips exist only for a closed choice of five or fewer options, such as travel mode or buffer. No decorative chips, no tag soup.
+5. Use only the eight type steps in 10.2. No 16px default body, no arbitrary sizes, no 14px everywhere.
+6. Left-align headings and body. Centred text is allowed in exactly two places: the Display number, and a one-line empty-state headline.
+7. Write copy in the product's voice. No "Welcome to Foggy", no "Let's get started", no "Your personalised fog insights are ready", no lorem ipsum, no marketing adjectives, no emoji, no exclamation marks. Every sentence names a time, a place, a number or an action.
+8. No purple, violet, indigo or blue-violet. No purple-to-blue palettes. The only hues on screen are neutral grey, Lantern amber, and the two verdict colours.
+9. No console logs, debug JSON, raw status codes or stack traces in the interface. Errors are designed states with a cause, an effect and a retry.
+10. No default component-library demo styling. No `bg-slate-100` page with `shadow-md` cards and `text-blue-600` links. Use the tokens in 10.1 and nothing else.
+11. Design all five states for every screen: loading, empty, stale, partial, error. Skeletons at real sizes, never a full-page spinner.
+12. Spacing comes from the 4px grid only: 4, 8, 12, 16, 24, 32, 48, 64. No 13px, no 18px, no 30px.
+13. Icons come from one set: Material Symbols Rounded, 20px, weight 300, colour inherited. No emoji as icons, no mixing icon families, no custom SVG doodles.
+14. Numbers that drive a decision use the Data style with tabular figures, never centred inside a row of three equal stat boxes.
+15. Never invent a value. If a source is missing, the slot says so: "no reading since 08:10". Fake data in shipped UI is disqualifying.
+16. Ship light mode only. No dark theme, no glassmorphism, no blurred panels, no animated blobs, no auto-playing motion.
+17. Every action works on touch. No hover-only affordances. Minimum tap target 44x44px.
+18. No decorative illustration, no mascot, no weather cartoon. The curve, the number and the sentence carry the personality.
+
+Motion is specified in Section 12: five transitions, four duration tokens, three curves, and nothing that plays on its own.
+
+### 10.4 Component rules
+
+- `StateBlock` is one component with five variants (`loading`, `empty`, `stale`, `partial`, `error`) and takes `title`, `body`, `action`. Every screen uses it. Do not hand-roll states per screen.
+- `Skeleton` renders the real layout with `--skel` blocks at the real heights. Never a spinner, except inside a button while it submits.
+- `VerdictBar` is the only shadowed element: sticky to the bottom, 72px tall, one sentence and one button.
+- `FogCurve` is one SVG component: an area path in `--accent-soft` at 12% opacity, a 1.5px line in `--ink`, hairline rules at 1000 m and 500 m labelled in Small, a dot at "now", and vertical markers for watch times.
+- `NumberBig` renders Display size in IBM Plex Mono with the unit in Small, muted, on the same baseline.
+
+---
+
+## 11. THE SCREENS
+
+Build them in the order given in Section 13, but implement all of them. Each entry gives the route, the job, the layout, and the exact copy where the words matter.
+
+### S1 Today (`/`)
+
+Job: the whole product in three seconds at 5am.
+
+- App bar: place name in H3 with a chevron that opens a place picker; a Material Symbols `settings` icon at the right. No logo, no title text.
+- `NumberBig` with the Foggy score as Display, the band word in Small muted underneath, and the current visibility in Data beside it: `4,380 m`.
+- One sentence from the briefing Lambda in H2, maximum two lines: `4,380 m at Patna. Fog forms after 22:00 and clears by 09:40.`
+- Today's watches: up to three rows, each `H3` title, a verdict word in Data, and a 4px left marker in `--safe`, `--accent`, or `--blocked`. Row height 64px, separated by 1px `--line`, no cards.
+- A "next risk" strip: one line in Small, `Connection dies at 07:42 if 12345 is more than 38 minutes late.`
+- Three full-width buttons in a row at the bottom of the content, not floating: `Connection`, `Departure`, `Air window`. Secondary style, 48px tall, `--line` border, `--ink` label.
+- Freshness line in Small muted: `Weather 15:00 | Air 15:00 | Rail 14:58`, each tappable to `/sources`.
+- Empty state for a first visit: one line, `Three questions Foggy can answer before you leave the house.` then the three buttons with a one-line example under each, each creating a real watch.
+
+### S2 Fog curve (`/curve`)
+
+Job: explain the score. This is the screen that makes the app look like weather software.
+
+- `FogCurve` at 220px tall, full width, 48 hours, x-axis labelled with six hour marks in Small, y-axis implicit with two hairline thresholds labelled `1,000 m fog` and `500 m thick`.
+- Fog windows as a list under the chart: `Fog 23:00 to 09:00, worst 05:00 at 340 m.` Each row is `Data` for times, `Body` for the sentence.
+- Burn-off line: `Clears at 09:40.` in H3, with a Small confidence note.
+- Watch markers on the curve: a 1px vertical line in `--accent` with a 11px Label rotated 90 degrees, `leave 05:40`.
+- A thin strip under the curve for hourly AQI, 12px tall, using the band colours at 40% opacity, with a one-line legend in Small.
+- Below that, the same data as a table of six rows for people who want numbers: hour, visibility, band, AQI.
+
+### S3 New watch (`/watch/new`)
+
+Job: fork. Three rows, each a full-width tappable block with `H3` and one Body line. No illustrations.
+
+- `Am I going to miss my connection?` / `Two trains, one change, one answer.`
+- `What time do I leave?` / `A deadline, a place, a wake time you can trust.`
+- `When is the air okay?` / `The cleanest ninety minutes near you today.`
+
+### S4 Connection setup (`/watch/connection/new`)
+
+Job: two trains, one date, one interchange.
+
+- Train 1 and train 2 fields: a text input with server-side search on `/v1/lookup/search/stations` and `/v1/lookup/search/trains`, showing `12345 | Rajendra Nagar - New Delhi` style results. Debounce 250ms, minimum 2 characters.
+- Date: a two-option segmented control, `Today` and `Tomorrow`, in `--surface` with a `--line` border, active segment `--accent-tint` with `--ink` text.
+- Interchange: auto-detected from the two schedules, offered as a select ranked by scheduled gap, with the gap in Data: `Mughalsarai Jn | 1h 12m`.
+- Walking time: three chips, `Same platform 5`, `Same station 12`, `Change station 45`. Default middle.
+- Boarding buffer: three chips, `Relaxed 20`, `Normal 12`, `Tight 5`. Default middle.
+- A preview line at the bottom in Small: `You'd have 34 minutes at DDU after a 12 minute walk.` This updates live as the user changes inputs.
+- Primary button `Watch this connection`, full width, 48px, `--accent` fill, white text.
+
+### S5 Connection verdict (`/watch/[id]`)
+
+Job: the screen the video is about.
+
+- Verdict in H2 at the top, exactly as specified in 9.3.
+- When tight or blocked: a countdown in Data, `dies in 1h 06m`, recomputed every 60 seconds from `impossibleAt`.
+- `LegTimeline`: two rows, each with the train number in Data, the station names in Body, scheduled time in muted Data and expected time in ink Data, with a 2px bar behind showing scheduled duration and a 2px `--accent-soft` extension showing the delay. The gap between rows is labelled `34 min gap | 12 min walk | 12 min buffer`.
+- Live delay block: `38 min late.` in H3, then Small: `Last position 14 km before DDU, 6 minutes ago.`
+- Platform line when it changed: `Platform 4 now. Was 2.`
+- `Why` block: three rows, each Label plus Body, from `reasons`.
+- Confidence line in Small: `Fair. The fog forecast is flat, but the last report is 22 minutes old.`
+- `VerdictBar` sticky at the bottom with the single most useful action: `See the alternative` when blocked, `Refresh` when tight, `Add a reminder` when safe.
+- States: loading skeleton with the timeline shape; stale banner `Rail data is 9 minutes old.` with the numbers greyed; partial `Fog forecast unavailable, showing rail only.`; error `RailRadar didn't answer. Last position is 6 minutes old.`
+
+### S6 Alternatives (`/watch/[id]/alternatives`)
+
+Job: one recommendation, with the reasoning visible.
+
+- The recommended backup as an H2 line: `Take 22456 at 07:20 from platform 3.`
+- Under it, three Data facts: `arrives 11:05`, `1h 50m later than planned`, `same station`.
+- Two more options as compact rows, each with departure, arrival and the delta, sorted by arrival.
+- A `Switch to this train` button on each row. Switching replaces leg 2 on the watch, recomputes, and navigates back to S5. Show a toast `Plan updated.` in `--surface` with a `--line` border.
+- Before recommending anything, check the exceptions endpoint; a cancelled train is filtered out with the note `not running today`.
+
+### S7 Trip mode (`/watch/[id]` when leg 1 is live)
+
+Job: while travelling. Same route, different emphasis.
+
+- The verdict shrinks to one line at the top; the live position takes over.
+- `14 km before DDU` in H2, with `38 min late` in Data beside it.
+- Delay trend as three small bars: last three refreshes, up or down, labelled with minutes.
+- Interchange card: platform, `12 minute walk, same station`, and the backup's platform underneath as a fallback line.
+- One `Notify me if this flips` toggle. It creates an SES alert at probability under 55.
+- Polling pauses when `document.hidden` and resumes on focus, with a minimum 3-minute interval.
+
+### S8 Departure setup (`/watch/departure/new`)
+
+Job: a deadline, a place, a mode, a prep time.
+
+- `What is it?` a single text field, default empty, placeholder `Paper 2`. This label appears on the wake card.
+- `When?` a date and time input, default tomorrow 09:00.
+- `Where?` a place search with the same debounced pattern, storing label plus coordinates, plus a `Saved places` list.
+- `How are you getting there?` three chips: `Two-wheeler`, `Car`, `Auto`.
+- `How long do you need in the morning?` a stepper, default 45, increments of 5.
+- Buffer: three chips, `I can't be late 15`, `Normal 10`, `Tight 5`.
+- Live arithmetic preview in Small, always visible: `09:00 - 34 min drive - 15 min buffer - 45 min prep = 07:26.`
+- Primary button `Set the wake time`.
+
+### S9 Wake card (`/watch/[id]/wake`)
+
+Job: readable with one eye open.
+
+- `Wake at` in Small muted, then `04:55` as Display in IBM Plex Mono.
+- `Leave by 05:40` in H2 underneath.
+- `Why` block, three rows with numbers: `34 min drive`, `fog adds 12`, `15 min buffer`.
+- Delta line when it exists, in `--accent`: `20 minutes earlier than last night, because visibility dropped to 340 m at 04:00.`
+- Fog at departure: `420 m, moderate fog. Clears at 09:40.`
+- Two secondary actions: `Add to calendar` (generates an .ics client-side with a 0-minute alarm at `wakeBy`) and `Send to a friend` (P2, SES).
+- States: a re-check that moved the time renders a `--accent-tint` band at the top with `Updated 05:12. Wake time moved 15 minutes earlier.`
+
+### S10 Morning re-check (`/watch/[id]/wake` history)
+
+Job: show that the app kept working.
+
+- A vertical list of the day's re-checks, newest first: time of check, wake time at that moment, and what changed in Small.
+- A `moved earlier` marker in `--accent` and `moved later` in `--muted`.
+- If the deadline has passed: `You left at 05:38. Fog was 420 m. You were 6 minutes early.`
+
+### S11 Air stations (`/air`)
+
+Job: a list, not a map.
+
+- Header: place in H3, then one line in Body: `Nearest station 4 km away, 12 minutes old.`
+- Rows sorted by AQI ascending, each 64px: station name in H3, city in Small muted, AQI as Data with its band word in Small, distance and age as Data on the right.
+- Stale rows (`ageMinutes > 180`) render the AQI in `--muted` with `2 h old` and no band word, and carry a Small line: `not counted in today's ranking`.
+- The dominant pollutant as a Small tag under the AQI: `PM2.5`.
+- A cross-check line at the bottom in Small: `Mappls reads 204, Poor.` Rendered only when Mappls answered.
+- If CPCB fails entirely, the screen renders from Mappls with a banner: `Station data unavailable. This is a modelled reading for the area.`
+
+### S12 Air window (`/air/window`)
+
+Job: one answer, three alternatives, the reasoning.
+
+- The best slot as an H2 sentence: `11:30 to 13:00 is your window.`
+- Under it, three Data facts: `AQI 168`, `Danapur`, `wind 9 km/h`.
+- Activity choice: three chips, `Fielding`, `Batting`, `Running`, which change the threshold and the copy.
+- The three ranked slots as rows: time range in Data, AQI and wind in Small, one-line reason in Body.
+- The caveat in Small, always: `Based on 3 stations within 8 km, all fresh. Model forecast after 18:00.`
+- `Remind me 20 minutes before` creates an EventBridge Scheduler one-off.
+
+### S13 Station detail (`/air/station/[id]`)
+
+Job: the receipts.
+
+- Station name in H1, city and distance in Small.
+- Composite AQI as Display with band, then a table of pollutants: pollutant, average with unit, sub-index, and a 4px bar.
+- `Last update 15:00, 12 minutes ago` in Data, with the source name.
+- A 24-hour trend line from the Open-Meteo hourly series, drawn as a plain 1.5px path with gaps where data is missing, never interpolated.
+- A footnote in Small naming the computation: `Indian AQI, computed from CPCB station averages.`
+
+### S14 Settings (`/settings`)
+
+- Alert thresholds: probability (default 80), wake-time change (default 10 minutes), air-window lead (default 20 minutes). Each a stepper.
+- Quiet hours: two time fields, default 22:30 to 04:30.
+- Channels: `In-app` always on and disabled; `Email` with a field and a note `SMS in India needs DLT registration, so Foggy doesn't offer it.`
+- `Demo mode` toggle with the note `Renders recorded responses. Every screen says so while it is on.`
+- `Delete everything` with a confirm.
+
+### S15 Sources (`/sources`)
+
+- One row per source: name in H3, then a status dot, `last success 14:58`, latency in Data, and `137 / 500 calls this month` for RailRadar.
+- A quota bar for RailRadar: 4px tall, `--accent-soft` fill, `--line` track, with the number in Data.
+- `Degraded` list: which adapters are on fixtures, which failed last and with what code.
+- Attribution block in Small: `Open-Meteo (CC-BY 4.0) | CPCB / data.gov.in (GODL) | OpenAQ | Mappls | RailRadar (independent, unofficial) | OSRM`.
+
+### S16 Share card (P2, `/watch/[id]` action)
+
+- Server-rendered 1080x1350 PNG via the `share` Lambda: verdict or wake time, place, date, and one attribution line. No logo, no QR code.
+- A link that expires in 7 days via an S3 lifecycle rule.
+
+---
+
+## 12. MOTION AND MICRO-INTERACTIONS
+
+Foggy is read at 4:55am by someone half awake. Motion here is feedback, not decoration: each of the five transitions below confirms something that just happened, and none of them performs. Five exist in the whole app. If you add a sixth, it needs its own spec line here, with a duration, a curve, a trigger and a reduced-motion fallback.
+
+Add these tokens beside the colour tokens in `globals.css`. They are the only durations and curves allowed anywhere in the codebase.
+
+```css
+:root {
+  --dur-1: 120ms;   /* press feedback, label and colour swaps */
+  --dur-2: 180ms;   /* the default: an indicator moving between two known positions */
+  --dur-3: 240ms;   /* a block arriving where a skeleton was */
+  --dur-4: 320ms;   /* the search surface opening */
+  --ease-out:    cubic-bezier(0.2, 0, 0, 1);       /* anything entering, or changing in place */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);     /* anything travelling between two positions */
+  --ease-squash: cubic-bezier(0.32, 1.4, 0.56, 1); /* the toggle knob, and nothing else */
+}
+```
+
+No animation library. CSS transitions, CSS `@keyframes` for the one bar that grows, and the Web Animations API only where a start rect has to be measured at runtime (12.4). Framer Motion, GSAP, React Spring and Lottie are all out: they cost 40 to 90 kB to do five things.
+
+### 12.1 Skeleton handoff
+
+**What it is.** The skeleton and the real content occupy the same boxes. When the data lands, the skeleton fades out over `--dur-2` while the content fades in over `--dur-3`, both starting on the same frame. Nothing moves, nothing slides, no row changes height.
+
+**Where.** S1 (score, band word, briefing line), S2 (curve, fog windows), S5 (leg timeline, why block), S11 (station rows), S13 (pollutant table).
+
+**Trigger.** A fetch resolving with data the component can render. Not a route change, not a tab switch, not a poll that returned an identical payload.
+
+**Timing.** Skeleton `opacity` 1 to 0 over `--dur-2`, content `opacity` 0 to 1 over `--dur-3`, both from the same frame, no stagger, no delay. If the response arrives under 150ms after mount, skip the skeleton and paint the content directly: a skeleton that flashes for one frame is worse than no skeleton.
+
+**What it must not delay.** The content is interactive from the first frame of the fade. Rows, buttons and links inside it take taps during the crossfade.
+
+**Reduced motion.** Instant swap, no fade.
+
+**How to build it.** Both layers sit in the same grid cell of a `position: relative` wrapper whose `min-height` equals the skeleton's height, so the swap causes no reflow. Set `aria-busy="true"` on the wrapper while the skeleton is visible and remove it when the content lands. Never animate `height`.
+
+### 12.2 Button to progress
+
+**What it is.** The primary button keeps its exact geometry and becomes the progress indicator for its own request. The label crossfades out, a 2px bar grows along the inside bottom edge, and when the request resolves the bar fills and the label crossfades to the outcome word.
+
+**Where.** S4 `Watch this connection`, S8 `Set the wake time`, S12 `Remind me 20 minutes before`, S5 `Refresh`, S6 `Switch to this train`.
+
+**Trigger.** The submit handler starting. Not hover, not focus, not a route change.
+
+**Timing.** Label out over `--dur-1`. The bar grows from `scaleX(0)` to `scaleX(0.9)` over 1,200ms `--ease-out` and stops there, because the client does not know the real progress and a bar that fakes completion is a lie. On resolve it reaches `scaleX(1)` over `--dur-1` and fades out over `--dur-2`. The outcome word holds 900ms before the screen changes.
+
+**What it must not delay.** The request starts in the same tick as the animation, not after it. Navigation happens when the data arrives, never on the animation's timer; the 900ms hold applies only once the data is already in hand. If the response lands under 150ms, the bar never appears and the label goes straight to the outcome word.
+
+**Failure.** The bar fades out over `--dur-2`, the label returns, and the error renders in a `StateBlock` above the button. Do not relabel the button `Try again`.
+
+**Reduced motion.** No bar. The label swaps to `Working` in Data style and the button stays disabled until the data lands.
+
+**How to build it.** The button is `position: relative; overflow: hidden`. The bar is a 2px `--surface` element at 30% opacity pinned to the inside bottom edge, animated with `transform: scaleX()` from `transform-origin: left`. Height and width never change, so nothing around it moves. Set `disabled` and `aria-busy="true"` for the duration. This bar replaces the submitting-button spinner that 10.4 allows: no spinner ships.
+
+### 12.3 Tap pill glide
+
+**What it is.** One indicator travels between the options instead of each option lighting up in turn. The selected option is a `--accent-tint` surface with a 1px `--line` border and `--ink` text, and that surface is the thing that moves.
+
+**Where.** S4 `Today / Tomorrow`, S4 walking time and boarding buffer chips, S8 travel mode and buffer chips, S12 activity chips.
+
+**Trigger.** A committed selection: a tap, a click, or an arrow key. Not `pointerdown`.
+
+**Timing.** `transform: translateX()` and `width` over `--dur-2` `--ease-in-out`. The two affected labels crossfade their colour over `--dur-1`. No overshoot, no spring, no scale bounce on the pill, no shadow that grows as it moves.
+
+**What it must not delay.** The value enters state on the same event that starts the glide, and anything that depends on it recomputes immediately: on S4, `You'd have 34 minutes at DDU after a 12 minute walk.` must already be rewritten while the pill is still travelling. The pill follows the value. It never leads it and never gates it. If a recomputation is in flight, the pill still moves at once, because it reflects the choice, not the answer.
+
+**Press feedback is separate.** On `pointerdown` the pressed option takes a `--skel` fill for `--dur-1`. Do not move the pill on `pointerdown`, or a drag that ends off the option leaves the pill somewhere that is not selected.
+
+**First paint.** The pill renders at the selected option's position with transitions off, and transitions are enabled on the next frame. It must never slide in from the left edge when the screen opens.
+
+**Reduced motion.** The pill jumps. The value and the preview line behave identically.
+
+**How to build it.** One absolutely positioned indicator inside the group, measured from the selected option's `offsetLeft` and `offsetWidth` and written to the indicator as CSS custom properties. This is the only element in Foggy allowed to animate `width`. Give the group `position: relative` and the options equal padding, so the indicator cannot overflow it.
+
+### 12.4 Search expand
+
+**What it is.** A 48px search row becomes the screen. The field grows from where it sits to the top of the viewport, the rest of the form fades back, the results list fades up beneath the field, and a `Close` text button appears at the field's right edge. Choosing a result or closing reverses it.
+
+**Where.** S4 train and station search, S8 place search.
+
+**Trigger.** Tapping or focusing the field.
+
+**Timing.** The field's travel and resize over `--dur-4` `--ease-out`, the form behind it to `opacity: 0` over `--dur-2`, the first three result rows up 4px with a 20ms stagger, and no row after the third staggered at all. Closing runs at `--dur-3`: exits are faster than entrances.
+
+**What it must not delay.** Focus and the on-screen keyboard open on the tap itself, under the animation, never after it. The debounced query (250ms, two characters minimum) starts on the first keystroke, not on the animation ending. Typed text survives a close and a reopen.
+
+**Behaviour that must not break.** The sheet covers the page but does not swallow the browser's back gesture. Escape and `Close` both reverse it. Focus returns to the field's place in the form. Nothing behind the sheet is focusable while it is open.
+
+**Reduced motion.** The surface appears and disappears instantly. Focus, debounce and result handling are unchanged.
+
+**How to build it.** Measure the field's rect before opening, then animate one shared element from that rect to the full-screen rect with the Web Animations API. A plain `transform-origin: top` scale is not enough, because the field moves and widens at the same time. If the API is unavailable, render the sheet without a transform.
+
+### 12.5 Toggle squash
+
+**What it is.** The knob of a switch squashes along its own travel as it moves: it stretches on the way and settles at the end. This is the only place in Foggy with any bounce.
+
+**Where.** S7 `Notify me if this flips`, S14 `Demo mode`. Two switches in the whole product.
+
+**Trigger.** A tap anywhere on the 44px target, or Space or Enter while it is focused.
+
+**Timing.** 220ms on `--ease-squash`. The knob travels 18px while `scaleX` goes 1 to 1.18 and back to 1, and `scaleY` goes 1 to 0.92 and back, both peaking at 45% of the travel. The track's `background-color` moves from `--line` to `--ink` over `--dur-2` `--ease-out`. Nothing else on the row moves.
+
+**What it must not delay.** The value is committed at t=0, before the knob arrives, so a second tap during the animation cannot desync the knob from the value. The settings write fires on commit and the knob animates on its own.
+
+**Failure.** The write fails, the knob returns over `--dur-2` `--ease-out`, and the error appears in a `StateBlock` row directly under the switch. No toast.
+
+**Reduced motion.** The knob jumps and the track changes colour instantly.
+
+**How to build it.** Track 44x26 with a 13px radius, knob 22px with a 2px inset, travel 18px. The 44px minimum comes from the hit area, not from a padded wrapper with its own background. The on state is `--ink`, never `--accent`: rule 2 still holds, and the accent does not appear on a switch.
+
+### 12.6 Rules that govern all five
+
+These are instructions, like 10.3. They apply to every transition above, on every screen.
+
+1. Every one of the five degrades to an instant state change under `prefers-reduced-motion: reduce`. Not a shorter duration: no transform, no opacity ramp, the end state on the next frame. Read the preference once in a `useReducedMotion()` hook and pass it down. Do not scatter `matchMedia` calls through components.
+2. Motion never blocks data. No transition may delay a fetch, a real value rendering, a navigation, a focus or an input. If a value can be rendered while an animation runs, render it.
+3. Nothing animates on first paint. Indicators, sheets and bars render in their final position with transitions off, and transitions are enabled on the next frame.
+4. Nothing plays on its own. No looping, no idle pulse, no skeleton shimmer, no counting numbers up, no marquee, no scroll-triggered reveal. A number appears at its value.
+5. Animate `transform`, `opacity`, `color`, `background-color` and `border-color`. The indicator's `width` in 12.3 is the only exception. Never animate `top`, `left`, `height`, `box-shadow`, `filter` or `backdrop-filter`.
+6. Durations and curves come from the tokens above. Nothing longer than 320ms, nothing shorter than 120ms, no `linear`.
+7. One transition per interaction. If the pill moves, the labels do not also scale. If the skeleton fades, the content does not also slide.
+8. `will-change` is added when a transition starts and removed on `transitionend`, never on more than three elements at once.
+9. Every transition ends in the state the page would have had without it. If an animation is interrupted by a route change or a hidden tab, snap to the end state rather than finishing it.
+10. Do not build: magnetic buttons that pull toward the pointer, velocity or pointer tilt, liquid or elastic hearts, hold to confirm, origin-aware menus, confetti, page-transition wipes. Foggy has no destructive action and no menu, so three of those have nowhere to live, and the rest are the tells this design exists to avoid.
+
+To check it: with the OS set to reduce motion, every screen must render its final state immediately and nothing may fade. With it off, all five transitions must be visible on a throttled connection, and none of them may hold back a number.
+
+---
+
+## 13. BUILD ORDER
+
+Build in this order. Each block ends in something that runs. Do not start a block before the previous one passes its checkpoint.
+
+**Block 1: skeleton and deploy (target 3 hours).**
+Scaffold the repo, the CDK stack, the DynamoDB table, the HTTP API with a `/health` route, the S3 bucket, the CloudFront distribution, and the Next.js app with the design tokens and the font loading. Deploy.
+Checkpoint: `GET /health` returns `{ ok: true }` from the deployed URL, and the deployed site renders a page with the correct fonts and the `--bg` colour.
+
+**Block 2: adapters and cache (target 4 hours).**
+Implement `openMeteo`, `openMeteoAir` and `osrm` adapters, `cache.ts`, `quota.ts`, the fixture recorder, and `/fog/curve`. Write the fixtures for all three sources on the first live call.
+Checkpoint: `/fog/curve?lat=25.5941&lng=85.1376` returns a 48-hour curve with fog windows and a `clearsAt` time. Switching `DATA_MODE=fixtures` returns the same shape from disk.
+
+**Block 3: rail and the connection engine (target 5 hours).**
+Implement `railRadar.ts` with the quota guard, `connection.ts`, `fogBand.ts`, and the S4 and S5 screens.
+Checkpoint: a real two-train connection returns a verdict, a probability and an `impossibleAt` that a human can verify against the two scheduled times. The unit tests in 9.7 pass.
+
+**Block 4: departure and the wake card (target 4 hours).**
+Implement `wake.ts`, S8, S9, the EventBridge Scheduler wiring, and the SES wake email.
+Checkpoint: setting a 09:00 deadline produces a wake time whose arithmetic adds up, and an email arrives within 60 seconds of a scheduled test fire.
+
+**Block 5: air (target 4 hours).**
+Implement `cpcb.ts`, `aqi.ts`, `airWindow.ts`, `openaq.ts` and `mappls.ts` as fallbacks, and the S11, S12, S13 screens.
+Checkpoint: the station list shows real stations with real ages, at least one greyed as stale, and the Indian AQI differs from the raw pollutant average.
+
+**Block 6: the rest (target 4 hours).**
+S1, S2, S3, S6, S7, S14, S15, all five states everywhere, the 10-minute tick, the Bedrock briefing with its fallback, and the CloudWatch dashboard.
+Checkpoint: every screen renders in demo mode, and the sources screen shows real counts.
+
+**Block 7: the design pass (target 3 hours).**
+Go screen by screen against the eighteen rules in 10.3. Fix spacing to the 4px grid, remove anything that is not a token, rewrite every sentence that does not name a time, place, number or action.
+
+**Block 8: the video (target 2 hours).**
+Record against fixtures. Two minutes. No console visible except the eight seconds of AWS that Section 8 of the feature list describes.
+
+If you fall behind, cut in this order: S16, S10, S13, S7, S6, the Bedrock briefing. Never cut the engine, the states, or the sources screen.
+
+---
+
+## 14. ACCEPTANCE CRITERIA
+
+The build is done when every line below is true, verified by running it, not by reading the code.
+
+1. A cold visit to the deployed URL renders S1 with a real Foggy score in under 3 seconds on a throttled connection.
+2. Creating a connection watch returns a verdict, a probability between 1 and 99, and an `impossibleAt` that matches the two scheduled times and the walk and buffer the user chose.
+3. Changing the boarding buffer from 12 to 5 minutes changes the verdict line and the probability, with no page reload.
+4. The countdown on S5 ticks down every minute and never shows a negative value.
+5. Switching to a backup train updates the stored watch, recomputes the verdict, and navigates back to S5.
+6. Creating a departure watch produces a wake time, and the arithmetic shown on screen equals `deadline - travel - buffer - prep` to the minute.
+7. An EventBridge Scheduler fire produces an SES email whose numbers match the screen, within 60 seconds of its scheduled time.
+8. The air screen computes Indian AQI from at least three pollutants, names the dominant pollutant, and greys every station older than 3 hours with its age.
+9. Every one of the 16 screens has all five states, reachable through a `?state=loading|empty|stale|partial|error` debug query parameter that is stripped in production builds.
+10. With the network disabled, demo mode renders all 16 screens from fixtures, and a visible banner says `Demo mode: recorded data`.
+11. `grep -r "mpk_\|msk_\|Bearer \|api-key=" web/out/` returns nothing. No key is in the browser bundle.
+12. The sources screen shows the real RailRadar calls used this month, and the quota guard blocks further calls at 460.
+13. Every train number, station code and time on screen traces to a field in a recorded response. Spot-check three.
+14. The eighteen rules hold on a visual pass: one accent, no gradient, one shadow, eight type steps, no emoji, no console output, no lorem, 4px spacing.
+15. `npm run deploy` from a clean clone with the SSM parameters present produces a working URL with no manual console steps.
+16. The CloudWatch dashboard shows SourceLatency and SourceFailure for at least four sources with data.
+17. All five transitions in Section 12 are visible on a throttled connection, and none of them delays a number: on Slow 3G, the S5 verdict and the S4 preview line update before their animations finish.
+18. With `prefers-reduced-motion: reduce` set at the OS level, all 16 screens render their final state on the first frame, and nothing fades, travels or squashes.
+
+---
+
+## 15. WHAT NOT TO BUILD
+
+Do not build: user accounts or Cognito, an admin panel, a map of India, a chatbot, a social feed, payments, PNR booking, flight data, a dark theme, push notifications, SMS, or a settings page for AWS resources. Each costs a day and none of them is the moment this product is about.
+
+Do not add a component library. Do not add a chart library. Do not add a state management library. React state and `fetch` are enough for this app.
+
+Do not invent data to fill a screen. If a source is down, the screen says so and keeps working.
+
+---
+
+## 16. HOW TO START
+
+Begin by printing the file tree you are about to create, then create it, then implement Block 1 and deploy it before writing any screen. Report the deployed URL and the `/health` response before moving to Block 2. After each block, report: what runs, what the checkpoint returned, and what you changed from this brief, if anything.
+
+If a requirement here is impossible or contradicts what you find in a live API, stop and say so with the evidence, rather than working around it silently.
