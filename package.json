@@ -1,0 +1,21 @@
+{
+  "name": "foggy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api": "node --import tsx scripts/dev-api.ts",
+    "test": "node --import tsx --test lambda/api/index.test.ts lambda/api/curve.test.ts infra/lib/foggy-stack.test.ts",
+    "lint": "biome lint scripts lambda infra/lib infra/bin packages/types",
+    "check": "tsc --noEmit && npm run lint && npm test",
+    "synth": "tsx infra/bin/foggy.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^22.20.8",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

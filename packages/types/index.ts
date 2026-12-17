@@ -1,0 +1,171 @@
+export type FogBand = 'clear' | 'mist' | 'fog' | 'moderate' | 'dense' | 'very_dense';
+export type Verdict = 'safe' | 'tight' | 'blocked' | 'unknown';
+export type WatchKind = 'connection' | 'departure' | 'air';
+export type AqiScale = 'IN' | 'US';
+export type SourceName =
+  | 'open-meteo' | 'open-meteo-air' | 'railradar' | 'cpcb'
+  | 'openaq' | 'mappls' | 'osrm' | 'fixture';
+
+export interface Reading<T> {
+  value: T | null;
+  source: SourceName;
+  fetchedAt: string;
+  validAt: string | null;
+  stale: boolean;
+  assumed: boolean;
+  note?: string;
+}
+
+export interface AqiReading extends Reading<number> {
+  scale: AqiScale;
+  estimated: boolean;
+}
+
+export interface VisibilityPoint {
+  t: string;
+  meters: number;
+  band: FogBand;
+}
+
+export interface FogCurve {
+  place: { lat: number; lng: number; label: string };
+  points: VisibilityPoint[];
+  fogWindows: { start: string; end: string; worstMeters: number; worstAt: string }[];
+  clearsAt: string | null;
+  sunrise: string | null;
+  sunset: string | null;
+  reading: Reading<number>;
+}
+
+export interface TrainLeg {
+  trainNumber: string;
+  trainName: string;
+  fromCode: string; fromName: string;
+  toCode: string; toName: string;
+  scheduledDeparture: string;
+  scheduledArrival: string;
+  expectedArrival: string | null;
+  delayMinutes: number | null;
+  delayKnown: boolean;
+  delaySource: 'live' | 'history' | 'assumed';
+  platform: string | null;
+  platformChangedFrom: string | null;
+  reliability: 'solid' | 'fragile' | 'unknown';
+  lastReportAt: string | null;
+  positionNote: string | null;
+}
+
+export interface ConnectionVerdict {
+  id: string;
+  kind: 'connection';
+  leg1: TrainLeg;
+  leg2: TrainLeg;
+  interchange: { code: string; name: string };
+  walkMinutes: number;
+  boardingBuffer: number;
+  marginMinutes: number;
+  chance: number | null;
+  chanceSource: 'history' | 'heuristic' | null;
+  assumptions: string[];
+  verdict: Verdict;
+  impossibleAt: string | null;
+  verdictLine: string;
+  reasons: { label: string; detail: string }[];
+  confidence: { level: 'high' | 'fair' | 'low'; reason: string };
+  backups: BackupTrain[];
+  fogBandOnApproach: FogBand;
+  dataMode: 'live' | 'fixtures';
+  computedAt: string;
+}
+
+export interface BackupTrain {
+  trainNumber: string; trainName: string;
+  departure: string; arrival: string;
+  platform: string | null;
+  arrivesLaterMinutes: number;
+  note: string;
+  runningToday: boolean;
+}
+
+export interface WakePlan {
+  id: string;
+  kind: 'departure';
+  label: string;
+  place: { lat: number; lng: number; label: string };
+  deadline: string;
+  mode: 'two-wheeler' | 'car' | 'auto';
+  baseMinutes: number;
+  travelMinutes: number;
+  fogExtraMinutes: number;
+  parkAndWalkMinutes: number;
+  bufferMinutes: number;
+  prepMinutes: number;
+  leaveBy: string;
+  wakeBy: string;
+  previousWakeBy: string | null;
+  deltaMinutes: number | null;
+  visibilityAtDeparture: Reading<number>;
+  clearsAt: string | null;
+  confidence: { level: 'high' | 'fair' | 'low'; reason: string };
+  reasons: { label: string; detail: string }[];
+  dataMode: 'live' | 'fixtures';
+  computedAt: string;
+}
+
+export interface AirStation {
+  id: string;
+  name: string;
+  city: string;
+  lat: number; lng: number;
+  distanceKm: number;
+  aqi: AqiReading;
+  band: string;
+  dominantPollutant: string | null;
+  pollutants: { id: string; avg: number; unit: string; subIndex: number | null }[];
+  lastUpdate: string | null;
+  ageMinutes: number | null;
+  includedInRanking: boolean;
+}
+
+export interface AirSlot {
+  start: string; end: string;
+  score: number;
+  aqi: number;
+  aqiScale: AqiScale;
+  stationName: string;
+  windKph: number;
+  visibilityMeters: number;
+  reason: string;
+}
+
+export interface AirWindow {
+  place: { lat: number; lng: number; label: string };
+  durationMinutes: number;
+  activity: 'fielding' | 'batting' | 'running';
+  threshold: number;
+  best: AirSlot | null;
+  slots: AirSlot[];
+  caveat: string;
+  stations: AirStation[];
+  dataMode: 'live' | 'fixtures';
+  computedAt: string;
+}
+
+export interface SourceHealth {
+  source: SourceName;
+  ok: boolean;
+  lastSuccessAt: string | null;
+  lastErrorAt: string | null;
+  lastErrorCode: string | null;
+  latencyMs: number | null;
+  callsThisMonth: number | null;
+  budget: number | null;
+  mode: 'live' | 'fixtures';
+}
+
+export interface ApiError {
+  ok: false;
+  error: { code: string; message: string; retryable: boolean; source?: SourceName };
+}
+
+export type ApiResult<T> = ({ ok: true; dataMode: 'live' | 'fixtures' } & T) | ApiError;

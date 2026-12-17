@@ -1,0 +1,13 @@
+node_modules/
+cdk.out/
+.npm-cache/
+.env*
+!.env.example
+*.log
+coverage/
+dist/
+.next/
+*.tsbuildinfo
+/web/out/
+/web/next-env.d.ts
+/web/AGENTS.md
