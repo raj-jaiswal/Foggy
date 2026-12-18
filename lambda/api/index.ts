@@ -1,12 +1,16 @@
 import { configuredStore } from '../storage/dynamoWatchStore.ts';
 import type { WatchStore } from '../storage/watchStore.ts';
 import { type ApiEvent, watchResponse } from './watches.ts';
+import { liveConnection } from './liveConnection.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
+import { airStations } from '../fixtures/airStations.ts';
+import type { StationData } from '../../packages/types/index.ts';
 import { airWindowResponse } from './airWindow.ts';
 import { connectionResponse } from './connection.ts';
 import { departureResponse } from './departure.ts';
 import type { ApiResult, FogCurve } from '../../packages/types/index.ts';
 import { liveForecast, parseForecast } from '../adapters/openMeteo.ts';
+import { fogDemo } from '../fixtures/fogDemo.ts';
 import patna from '../fixtures/patna.json' with { type: 'json' };
 
 function json<T>(statusCode: number, result: ApiResult<T>) {
@@ -39,12 +43,13 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     }});
     return json(200,{ok:true,dataMode,storageMode:store.mode});
   }
-  if (['POST /watches','GET /watches','GET /watches/{id}'].includes(event.routeKey)) {
+  if (['POST /watches','GET /watches','GET /watches/{id}', 'DELETE /watches',
+    'GET /settings','PUT /settings','DELETE /settings'].includes(event.routeKey)) {
     return watchResponse(event,store,dataMode);
   }
   if (event.routeKey === 'POST /connection/evaluate') {
     const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : event.body;
-    const result = evaluationResponse(body, dataMode);
+    const result = dataMode === 'live' ? await liveConnection(body) : evaluationResponse(body, dataMode);
     return json(result.ok ? 200 : 400, result);
   }
   if (event.routeKey === 'GET /connection/preview') {
@@ -53,6 +58,14 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
   if (event.routeKey === 'GET /departure/preview') {
     const result = departureResponse(event.queryStringParameters, dataMode);
     return json(result.ok ? 200 : 400, result);
+  }
+  if (event.routeKey === 'GET /air/stations') {
+    const id = event.queryStringParameters?.id;
+    const stations = dataMode === 'fixtures' ? airStations(Date.now()) : [];
+    return json<StationData>(200, {
+      ok:true, dataMode, source:dataMode === 'fixtures' ? 'synthetic fixture' : 'unavailable',
+      stations:id === undefined ? stations : stations.filter(s => s.id === id),
+    });
   }
   if (event.routeKey !== 'GET /fog/curve' && event.routeKey !== 'GET /air/window') {
     return json(404, {
@@ -76,8 +89,14 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     return json(result.ok ? 200 : 400, result);
   }
   const live = dataMode === 'live';
+  const demo = !live && lat === 25.7 && lng === 85.2;
+  const fixture = demo ? fogDemo(Date.now()) : isPatna ? patna : null;
+  if (demo) place.label = 'Patna fog demo (synthetic)';
   const curve = live ? await liveForecast(place)
-    : isPatna && parseForecast(patna.forecast, place, patna.fetchedAt, 'fixture');
+    : fixture && parseForecast(fixture.forecast, place, fixture.fetchedAt, 'fixture');
+  if (demo && curve) {
+    curve.reading = { ...curve.reading, assumed: true, note: 'Synthetic fog demo. Not a real forecast.' };
+  }
   if (!curve) {
     return json(503, {
       ok: false,

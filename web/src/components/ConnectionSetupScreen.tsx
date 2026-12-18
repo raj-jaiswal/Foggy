@@ -110,7 +110,7 @@ export function ConnectionSetupScreen() {
 
   const evaluated = !loading && inputValid && result?.ok ? result : null;
   const apiError = !loading && inputValid && result && !result.ok ? result.error : null;
-  const canSeeVerdict = Boolean(evaluated && evaluated.verdict !== 'unknown');
+  const canSeeVerdict = Boolean(evaluated?.source === 'synthetic fixture' && evaluated.verdict !== 'unknown');
 
   const handleSaveWatch = async () => {
     if (saveInFlight.current || !canSeeVerdict || saving || walkMinutes === null || boardingBuffer === null) {
@@ -137,6 +137,7 @@ export function ConnectionSetupScreen() {
       setSaving(false);
     }
     if (outcome.response.ok) {
+      if (outcome.response.watch.kind !== 'connection') return;
       setSavedOutcome({
         watch: outcome.response.watch,
         storageMode: outcome.response.storageMode,
@@ -308,7 +309,7 @@ export function ConnectionSetupScreen() {
               title="Cannot evaluate in current mode."
               body={evaluated.verdictLine}
             />
-          ) : evaluated && evaluated.verdict !== 'unknown' ? (
+          ) : evaluated?.source === 'synthetic fixture' && evaluated.verdict !== 'unknown' ? (
             <div className="space-y-3 border-t border-b border-line py-4">
               <p className="type-label">
                 Case: {evaluated.fixtureCase} · Source: {evaluated.source}

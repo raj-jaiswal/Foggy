@@ -39,7 +39,7 @@ export class FoggyStack extends Stack {
     const api = new gateway.HttpApi(this, 'Api', {
       corsPreflight: {
         allowOrigins: [`https://${distribution.distributionDomainName}`],
-        allowMethods: [gateway.CorsHttpMethod.GET, gateway.CorsHttpMethod.POST],
+        allowMethods: [gateway.CorsHttpMethod.GET, gateway.CorsHttpMethod.POST, gateway.CorsHttpMethod.PUT, gateway.CorsHttpMethod.DELETE],
         allowHeaders: ['content-type', 'x-device-id'],
       },
     });
@@ -49,11 +49,16 @@ export class FoggyStack extends Stack {
       bundling: { format: OutputFormat.ESM },
       environment: { DATA_MODE: 'fixtures', TABLE_NAME: table.tableName },
     });
-    table.grant(router, 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query');
+    table.grant(router, 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:DeleteItem');
     const integration = new HttpLambdaIntegration('Health', router);
     api.addRoutes({
+      path: '/settings',
+      methods: [gateway.HttpMethod.GET, gateway.HttpMethod.PUT, gateway.HttpMethod.DELETE],
+      integration,
+    });
+    api.addRoutes({
       path: '/watches',
-      methods: [gateway.HttpMethod.GET, gateway.HttpMethod.POST],
+      methods: [gateway.HttpMethod.GET, gateway.HttpMethod.POST, gateway.HttpMethod.DELETE],
       integration,
     });
     api.addRoutes({
@@ -63,6 +68,11 @@ export class FoggyStack extends Stack {
     });
     api.addRoutes({
       path: '/health',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
+      path: '/air/stations',
       methods: [gateway.HttpMethod.GET],
       integration,
     });

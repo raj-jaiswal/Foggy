@@ -1,5 +1,5 @@
 import { fogEffect } from './fogBand.ts';
-import { ist, time } from './railTime.ts';
+import { ist, reportTime, time } from './railTime.ts';
 import type { RailPair, Service, TimedService } from './railTypes.ts';
 
 const minute = 60000;
@@ -21,7 +21,7 @@ function validLeg(leg: Service, from: string, to: string) {
 }
 
 function fresh(leg: TimedService, clock: number) {
-  const age = clock - time(leg.reportedAt);
+  const age = clock - reportTime(leg.reportedAt);
   return age >= 0 && age <= 6 * minute;
 }
 
@@ -47,7 +47,7 @@ export function evaluateConnection(pair: RailPair | null) {
       !validLeg(incoming, origin, interchange) || !validLeg(onward, interchange, destination) ||
       incoming.id === onward.id) return abstain('Invalid service direction or interchange.');
 
-  const clock = time(pair.asOf);
+  const clock = reportTime(pair.asOf);
   const arrival = time(incoming.scheduledArrival);
   const departure = time(onward.scheduledDeparture);
   const midnight = time(`${transferDate}T00:00+05:30`);
@@ -57,7 +57,7 @@ export function evaluateConnection(pair: RailPair | null) {
       departure <= arrival || departure - arrival >= day) return abstain('Invalid transfer dates.');
 
   const fog = fogEffect(pair.visibilityMeters);
-  if (fog.multiplier === null) return abstain('Approach visibility unknown.');
+
   if (!validMinutes(walkMinutes) || !validMinutes(boardingBufferMinutes)) {
     return abstain('Missing or invalid transfer allowance.');
   }
@@ -71,9 +71,16 @@ export function evaluateConnection(pair: RailPair | null) {
   if (delay === undefined || !Number.isFinite(delay) || delay < 0 || delay > 1440 ||
       !validMinutes(outbound)) return abstain('Missing incoming delay and history, or invalid delay.');
 
-  const expectedIncomingDelay = Math.round(delay * fog.multiplier);
-  const expectedArrival = arrival + expectedIncomingDelay * minute;
-  const expectedDeparture = departure + outbound * minute;
+  // A provider's stop predictions already include its delay estimate.
+  const predicted = incoming.expectedArrival !== undefined || onward.expectedDeparture !== undefined;
+  if (predicted && (incoming.delayMinutes == null || onward.delayMinutes == null ||
+      !Number.isFinite(reportTime(incoming.expectedArrival)) || !Number.isFinite(reportTime(onward.expectedDeparture)))) {
+    return abstain('Incomplete interchange predictions.');
+  }
+  if (!predicted && fog.multiplier === null) return abstain('Approach visibility unknown.');
+  const expectedIncomingDelay = predicted ? delay : Math.round(delay * (fog.multiplier ?? 1));
+  const expectedArrival = predicted ? reportTime(incoming.expectedArrival) : arrival + expectedIncomingDelay * minute;
+  const expectedDeparture = predicted ? reportTime(onward.expectedDeparture) : departure + outbound * minute;
   if (expectedArrival < clock || expectedDeparture < clock) return abstain('Transfer has passed.');
   const allowance = walkMinutes + boardingBufferMinutes;
   const cutoff = expectedDeparture - allowance * minute;
@@ -89,8 +96,10 @@ export function evaluateConnection(pair: RailPair | null) {
     ...model, label, expectedIncomingDelay, expectedArrival: ist(expectedArrival),
     expectedDeparture: ist(expectedDeparture), marginMinutes, impossibleAt: ist(cutoff),
     reasons: [
-      `${fog.band} at ${pair.visibilityMeters} m, assumed multiplier ${fog.multiplier}.`,
-      `Incoming ${delaySource} ${delay} min adjusted to ${expectedIncomingDelay} min. Onward delay ${onwardReason}.`,
+      predicted ? 'Provider predictions used directly without a fog adjustment.'
+        : `${fog.band} at ${pair.visibilityMeters} m, assumed multiplier ${fog.multiplier}.`,
+      predicted ? `Incoming delay ${delay} min. Onward delay ${onwardReason}.`
+        : `Incoming ${delaySource} ${delay} min adjusted to ${expectedIncomingDelay} min. Onward delay ${onwardReason}.`,
       `${interchange}: ${walkMinutes} min walk plus ${boardingBufferMinutes} min boarding buffer.`,
     ],
     backup: backup ? { service: backup.id, from: backup.from, to: backup.to,

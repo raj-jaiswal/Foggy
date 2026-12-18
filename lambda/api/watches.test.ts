@@ -82,6 +82,20 @@ function mockDynamo() {
   return new DynamoWatchStore('TestTable', async cmd => {
     assert.ok(!JSON.stringify(cmd.input).includes(headers['x-device-id']));
     if (cmd instanceof TransactWriteItemsCommand) {
+      const ops = cmd.input.TransactItems ?? [];
+      const settings = ops[0]?.Put?.Item;
+      if (settings?.sk.S === 'SETTINGS') {
+        rows.set(JSON.stringify([settings.pk,settings.sk]),settings);
+        return {};
+      }
+      if (ops[0]?.Delete) {
+        assert.ok(ops.length <= 100);
+        for (const op of ops) {
+          const k = op.Delete?.Key;
+          rows.delete(JSON.stringify([k?.pk,k?.sk]));
+        }
+        return {};
+      }
       const puts = cmd.input.TransactItems?.map(op => {
         assert.equal(op.Put?.TableName,'TestTable');
         assert.equal(op.Put?.ConditionExpression,'attribute_not_exists(pk)');
@@ -109,6 +123,13 @@ function mockDynamo() {
       return {Item:rows.get(JSON.stringify([k?.pk,k?.sk]))};
     }
     assert.ok(cmd instanceof QueryCommand);
+    if (cmd.input.ExpressionAttributeValues?.[':prefix'].S === 'REQUEST#') {
+      const items = [...rows.values()].filter(row=>row.pk.S === cmd.input.ExpressionAttributeValues?.[':device'].S &&
+        row.sk.S?.startsWith('REQUEST#'));
+      const start = cmd.input.ExclusiveStartKey ? 25 : 0;
+      if (items.length > 25 && !start) return {Items:items.slice(0,25),LastEvaluatedKey:items[24]};
+      return {Items:items.slice(start)};
+    }
     assert.equal(cmd.input.ScanIndexForward,false);
     assert.equal(cmd.input.KeyConditionExpression,'pk = :device AND begins_with(sk, :prefix)');
     const values=cmd.input.ExpressionAttributeValues;
@@ -172,3 +193,102 @@ test('missing deployed config and failing table never switch to memory or leak e
     assert.equal(result.watch,undefined);
   }
 });
+
+const departure = (id=randomUUID(), changes={}) => ({...create,body:JSON.stringify({
+  requestId:id, kind:'departure',routeId:'patna-demo',deadline:'2026-12-18T09:00:00+05:30',
+  mode:'car',parkAndWalkMinutes:5,bufferMinutes:10,prepMinutes:45,...changes,
+})});
+
+for(const store of [new MemoryWatchStore(),mockDynamo()]){
+  test(`${store.mode}: concurrent Departure save, mixed replay, device and kind isolation`,async t=>{
+    t.mock.method(Date,'now',()=>Date.parse('2026-12-18T06:00:00+05:30'));
+    const id=randomUUID();
+    const event=departure(id);
+    const results=await Promise.all(Array.from({length:6},()=>route(event,store)));
+    assert.deepEqual(results.map(r=>r.statusCode).sort(),[200,200,200,200,200,201]);
+    const first=JSON.parse(results[0].body).watch;
+    assert.equal(first.plan.wakeBy,'2026-12-18T07:26:00+05:30');
+    assert.equal(first.plan.source,'synthetic fixture');
+    for(const r of results) assert.deepEqual(JSON.parse(r.body).watch,first);
+    await call(departure(id,{prepMinutes:30}),store,409);
+    await call(intent(id),store,409);
+    const next=randomUUID();
+    const connection=(await call(intent(next),store,201)).watch;
+    await call(departure(next),store,409);
+    assert.deepEqual((await call(list,store)).watches,[connection,first]);
+    for(const watch of [connection,first]){
+      assert.deepEqual((await call(read(watch.id),store)).watch,watch);
+      await call({...read(watch.id),headers:{'x-device-id':token()}},store,404);
+    }
+  });
+}
+
+test('unsupported route, missing forecast, manual fog and live mode do not create watches',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-18T06:00:00+05:30'));
+  const store=new MemoryWatchStore();
+  const spy=t.mock.method(globalThis,'fetch',()=>{throw Error('offline');});
+  await call(departure(randomUUID(),{routeId:'other'}),store,422);
+  await call(departure(randomUUID(),{deadline:'2026-12-20T09:00+05:30'}),store,422);
+  await call(departure(randomUUID(),{fogExtraMinutes:8}),store,400);
+  process.env.DATA_MODE='live';
+  try { await call(departure(),store,422); } finally {process.env.DATA_MODE='fixtures';}
+  assert.deepEqual((await call(list,store)).watches,[]);
+  assert.equal(spy.mock.callCount(),0);
+  const broken=new DynamoWatchStore('TestTable',async()=>{throw Error('failed');});
+  await call(departure(),broken,503);
+});
+
+test('stored decoder rejects unknown kinds and mismatched source labels',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-18T06:00:00+05:30'));
+  for(const event of [create,departure()]){
+    const {watch}=await call(event,new MemoryWatchStore(),201);
+    const store=new DynamoWatchStore('TestTable',async cmd=>{
+      assert.ok(cmd instanceof GetItemCommand);
+      return {Item:{...cmd.input.Key,snapshot:{S:JSON.stringify(watch)}}};
+    });
+    await call(read(watch.id),store);
+    (watch.plan ?? watch.verdict).source='live';
+    await call(read(watch.id),store,503);
+    watch.kind='other';
+    await call(read(watch.id),store,503);
+  }
+});
+
+for (const store of [new MemoryWatchStore(),mockDynamo()]) {
+  test(`${store.mode}: settings are complete, scoped and independent of watch clearing`,async()=>{
+    const get = {routeKey:'GET /settings',headers};
+    const other = {'x-device-id':token()};
+    const defaults = {alertThresholdMeters:1000,quietHoursStart:'22:00',quietHoursEnd:'06:00',defaultPrepMinutes:45};
+    const custom = {alertThresholdMeters:5000,quietHoursStart:'00:00',quietHoursEnd:'23:59',defaultPrepMinutes:0};
+    const put = (value:unknown) => ({routeKey:'PUT /settings',headers,body:JSON.stringify(value)});
+    const clear = {routeKey:'DELETE /watches',headers};
+    const reset = {routeKey:'DELETE /settings',headers};
+    for (const event of [get,put(custom),clear,reset]) await call({...event,headers:{}},store,401);
+    assert.deepEqual((await call(get,store)).settings,defaults);
+    assert.deepEqual((await call(put(custom),store)).settings,custom);
+    assert.deepEqual((await call({...get,headers:other},store)).settings,defaults);
+    for (const [field,values,label] of [
+      ['alertThresholdMeters',[99,5001,100.5,'120',null],/Alert threshold/],
+      ['quietHoursStart',['24:00','7:30'],/Quiet hours start/],
+      ['quietHoursEnd',['12:60',''],/Quiet hours end/],
+      ['defaultPrepMinutes',[-1,181,4.1,undefined],/Default prep/],
+    ] as const) {
+      for (const value of values) assert.match((await call(put({...defaults,[field]:value}),store,400)).error.message,label);
+    }
+    assert.deepEqual((await call(get,store)).settings,custom);
+    const theirs = (await call({...create,headers:other},store,201)).watch;
+    const first = (await call(create,store,201)).watch;
+    for (let i=0;i<50;i++) await call(intent(),store,201);
+    await call({...clear,queryStringParameters:{expectedCount:'50'}},store,409);
+    assert.equal((await call(get,store)).watchCount,51);
+    assert.equal((await call(clear,store)).removed,51);
+    await call(read(first.id),store,404);
+    assert.deepEqual((await call(list,store)).watches,[]);
+    assert.deepEqual((await call({...list,headers:other},store)).watches,[theirs]);
+    assert.deepEqual((await call(get,store)).settings,custom);
+    await call(create,store,201);
+    assert.deepEqual((await call(reset,store)).settings,defaults);
+    assert.deepEqual((await call(get,store)).settings,defaults);
+    assert.equal((await call(get,store)).watchCount,1);
+  });
+}

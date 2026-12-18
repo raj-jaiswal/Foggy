@@ -164,15 +164,24 @@ export function DepartureScreen() {
   return (
     <main className="space-y-6 py-4">
       <header className="space-y-3 border-b border-line pb-4">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span className="foggy-icon" aria-hidden="true">
-            arrow_back
-          </span>
-          <span>Back to Today</span>
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="foggy-icon" aria-hidden="true">
+              arrow_back
+            </span>
+            <span>Back to Today</span>
+          </Link>
+
+          <Link
+            href="/watch/departure/new/"
+            className="inline-flex min-h-11 items-center px-2 type-small text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Try S8 departure setup
+          </Link>
+        </div>
 
         <div className="space-y-2">
           <p className="type-label">Departure preview</p>

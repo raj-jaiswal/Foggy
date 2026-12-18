@@ -1,4 +1,5 @@
 import type {
+  StationData,
   AirWindowPreview,
   ApiResult,
   ConnectionEvaluation,
@@ -58,6 +59,15 @@ async function fetchApiJson<T>(
       },
     };
   }
+}
+
+export async function fetchStations(id: string | undefined, signal: AbortSignal): Promise<ApiResult<StationData>> {
+  const base = getApiBase();
+  if (!base) return { ok: false, error: {
+    code: 'API_NOT_CONFIGURED', message: 'API base URL is not configured.', retryable: false,
+  } };
+  const query = id === undefined ? '' : `?id=${encodeURIComponent(id)}`;
+  return fetchApiJson<StationData>(`${base}/air/stations${query}`, 'STATIONS_UNAVAILABLE', signal);
 }
 
 /** Fetch the 48-hour visibility curve from GET /fog/curve using the configured API base. */

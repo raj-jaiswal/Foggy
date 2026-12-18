@@ -1,4 +1,9 @@
-import type { ConnectionEvaluationRequest, DepartureInput } from '@foggy/types';
+import { nextDemoDeadline } from '../../../packages/types/demoDeadline';
+import type {
+  ConnectionEvaluationRequest,
+  DepartureInput,
+  DepartureWatchInput,
+} from '@foggy/types';
 
 /** Shared sample inputs for Departure preview so Today and /departure/ cannot drift. */
 export const DEPARTURE_SAMPLE_INPUT: DepartureInput = {
@@ -20,4 +25,17 @@ export const CONNECTION_EVALUATION_DEFAULTS: ConnectionEvaluationRequest = {
   walkMinutes: 8,
   boardingBuffer: 4,
   fixtureCase: 'safe',
+};
+
+/** Shared fixture defaults for S8 (/watch/departure/new/) and S9 (/watch/wake/). */
+export const DEPARTURE_WATCH_DEFAULTS: DepartureWatchInput = {
+  kind: 'departure',
+  routeId: 'patna-demo',
+  get deadline() {
+    return nextDemoDeadline(Date.now());
+  },
+  mode: 'car',
+  parkAndWalkMinutes: 5,
+  bufferMinutes: 10,
+  prepMinutes: 45,
 };

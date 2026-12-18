@@ -1,6 +1,8 @@
 import type { FogCurve, VisibilityPoint } from '../../packages/types/index.ts';
 import { fogBand, summarize } from '../core/fogCurve.ts';
 
+import { foggyScore } from '../core/foggyScore.ts';
+
 function localTime(value: unknown) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) return null;
   const iso = `${value}:00+05:30`;
@@ -17,7 +19,7 @@ function record(value: unknown): Record<string, unknown> {
 export function parseForecast(input: unknown, place: FogCurve['place'], fetchedAt: string,
   source: 'fixture' | 'open-meteo', now = Date.now()): FogCurve | null {
   const raw = record(input);
-  const { time, visibility } = record(raw.hourly);
+  const { time, visibility, wind_speed_10m: winds } = record(raw.hourly);
   if (raw.timezone !== 'Asia/Kolkata' || raw.utc_offset_seconds !== 19800 ||
       record(raw.hourly_units).visibility !== 'm' || !Array.isArray(time) ||
       !Array.isArray(visibility) || time.length !== visibility.length) return null;
@@ -34,6 +36,12 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   const at = source === 'fixture' ? Date.parse(fetchedAt) : now;
   if (!points.some(p => Date.parse(p.t) + 3600000 > at)) return null;
   const { current, fogWindows, clearsAt } = summarize(points, at);
+  const index = current ? time.findIndex(stamp => localTime(stamp) === current.t) : -1;
+  const wind = record(raw.hourly_units).wind_speed_10m === 'km/h' &&
+    Array.isArray(winds) && winds.length === time.length ? winds[index] : null;
+  const windKph = Number.isFinite(wind) && wind >= 0 ? wind : null;
+  // The current air feed supplies model PM2.5, not Indian AQI.
+  const { score, band: scoreBand } = foggyScore(current?.meters ?? null, null, windKph);
   const daily = record(raw.daily);
   const day = new Date(at + 19800000).toISOString().slice(0, 10);
   const sun = (values: unknown) => Array.isArray(values)
@@ -41,13 +49,14 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   const note = [
     source === 'fixture' ? 'Recorded Open-Meteo grid forecast.' : 'Open-Meteo grid forecast.',
     points.length < 48 ? 'Partial coverage.' : '',
-    current ? '' : 'Current hour unavailable.',
+    current ? 'No air reading.' : 'Current hour unavailable.',
+    current && windKph === null ? 'No wind reading.' : '',
   ].filter(Boolean).join(' ');
   return {
-    place, points, fogWindows, clearsAt, sunrise: sun(daily.sunrise), sunset: sun(daily.sunset),
+    score, scoreBand, place, points, fogWindows, clearsAt, sunrise: sun(daily.sunrise), sunset: sun(daily.sunset),
     reading: {
       value: current?.meters ?? null, validAt: current?.t ?? null, fetchedAt,
-      source, stale: now - Date.parse(fetchedAt) > 90 * 60000, assumed: false, note,
+      source, stale: source === 'open-meteo' && now - Date.parse(fetchedAt) > 90 * 60000, assumed: false, note,
     },
   };
 }
@@ -63,7 +72,7 @@ export async function liveForecast(place: FogCurve['place']) {
       return parseForecast(cache.raw, place, cache.fetchedAt, 'open-meteo');
     }
     const params = new URLSearchParams({
-      latitude: String(place.lat), longitude: String(place.lng), hourly: 'visibility',
+      latitude: String(place.lat), longitude: String(place.lng), hourly: 'visibility,wind_speed_10m', wind_speed_unit: 'kmh',
       daily: 'sunrise,sunset', timezone: 'Asia/Kolkata', forecast_days: '2',
     });
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {

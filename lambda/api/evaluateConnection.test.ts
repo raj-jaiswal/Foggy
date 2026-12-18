@@ -92,7 +92,12 @@ test('live abstains using server time and neither mode fetches or persists',asyn
   assert.ok(result.ok);
   assert.equal(result.computedAt,'1970-01-01T00:00:00.000Z');
   process.env.DATA_MODE='live';
-  const r = JSON.parse((await post({fixtureCase:'safe'})).body);
+  delete process.env.RAILRADAR_API_KEY;
+  const demo = await post({fixtureCase:'safe'});
+  assert.equal(demo.statusCode,400);
+  assert.match(JSON.parse(demo.body).error.message,/real train numbers.*interchange/);
+  const r = JSON.parse((await post({train1Id:'90002',train2Id:'90001'})).body);
+  assert.match(r.verdictLine,/90002.*90001/);
   assert.equal(r.verdict,'unknown');
   assert.equal(r.source,'unavailable');
   assert.equal(r.score,null);

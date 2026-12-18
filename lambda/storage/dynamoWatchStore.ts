@@ -1,28 +1,111 @@
 import {
   DynamoDBClient, GetItemCommand, TransactWriteItemsCommand, QueryCommand, type AttributeValue,
 } from '@aws-sdk/client-dynamodb';
-import type { ConnectionWatch } from '../../packages/types/index.ts';
+import { parseSettings } from '../core/settings.ts';
+import type { DeviceSettings, SavedWatch } from '../../packages/types/index.ts';
 import type { WatchStore } from './watchStore.ts';
 
 type Item = Record<string,AttributeValue>;
 type Command = GetItemCommand | TransactWriteItemsCommand | QueryCommand;
-type Send = (command: Command) => Promise<{ Item?: Item; Items?: Item[] }>;
+type Send = (command: Command) => Promise<{ Item?: Item; Items?: Item[]; LastEvaluatedKey?: Item }>;
 
 function key(partition: string, id: string) {
   return { pk: { S: partition }, sk: { S: `WATCH#${id}` } };
 }
 
 function decode(item: Item, partition: string) {
-  const watch: ConnectionWatch = JSON.parse(item.snapshot?.S ?? '');
+  const watch: SavedWatch = JSON.parse(item.snapshot?.S ?? '');
   if (item.pk?.S !== partition || item.sk?.S !== `WATCH#${watch.id}` ||
-      watch.kind !== 'connection' || watch.verdict.source !== 'synthetic fixture' ||
-      watch.verdict.dataMode !== 'fixtures') throw Error('Invalid watch record');
+      typeof watch.id !== 'string' || !watch.inputs || !Number.isFinite(Date.parse(watch.createdAt))) {
+    throw Error('Invalid watch record');
+  }
+  if (watch.kind === 'connection') {
+    if ('kind' in watch.inputs || watch.verdict?.source !== 'synthetic fixture' ||
+        watch.verdict.dataMode !== 'fixtures' || watch.verdict.id !== watch.id ||
+        watch.verdict.kind !== 'connection') throw Error('Invalid connection record');
+  } else if (watch.kind === 'departure') {
+    if (watch.inputs.kind !== 'departure' || watch.plan?.source !== 'synthetic fixture' ||
+        watch.plan.dataMode !== 'fixtures' || watch.plan.routeSource !== 'fixture' ||
+        watch.plan.visibilityAtDeparture?.source !== 'fixture' ||
+        !Number.isFinite(Date.parse(watch.plan.leaveBy)) || !Number.isFinite(Date.parse(watch.plan.wakeBy))) {
+      throw Error('Invalid departure record');
+    }
+  } else throw Error('Unknown watch kind');
   return watch;
 }
 
 export class DynamoWatchStore implements WatchStore {
   readonly mode = 'dynamodb';
   constructor(private table: string, private send: Send) {}
+
+  private settingsKey(partition: string) {
+    return {pk:{S:partition}, sk:{S:'SETTINGS'}};
+  }
+
+  async readSettings(partition: string) {
+    const {Item} = await this.send(new GetItemCommand({
+      TableName:this.table, Key:this.settingsKey(partition), ConsistentRead:true,
+    }));
+    if (!Item) return undefined;
+    const settings = parseSettings(Item.snapshot?.S ?? '');
+    if (typeof settings === 'string' || Item.pk?.S !== partition || Item.sk?.S !== 'SETTINGS') {
+      throw Error('Invalid settings record');
+    }
+    return settings;
+  }
+
+  async writeSettings(partition: string, settings: DeviceSettings) {
+    await this.send(new TransactWriteItemsCommand({TransactItems:[{Put:{
+      TableName:this.table, Item:{...this.settingsKey(partition), snapshot:{S:JSON.stringify(settings)}},
+    }}]}));
+  }
+
+  async deleteSettings(partition: string) {
+    await this.send(new TransactWriteItemsCommand({TransactItems:[{Delete:{
+      TableName:this.table, Key:this.settingsKey(partition),
+    }}]}));
+  }
+
+  // Each successful save creates exactly one request pointer in the same transaction.
+  private async pointers(partition: string) {
+    const entries: {request: string; id: string}[] = [];
+    let cursor: Item | undefined;
+    do {
+      const page = await this.send(new QueryCommand({
+        TableName:this.table, ConsistentRead:true, ExclusiveStartKey:cursor,
+        KeyConditionExpression:'pk = :device AND begins_with(sk, :prefix)',
+        ExpressionAttributeValues:{':device':{S:partition},':prefix':{S:'REQUEST#'}},
+        ProjectionExpression:'sk, watchId',
+      }));
+      for (const row of page.Items ?? []) {
+        const request = row.sk?.S;
+        const id = row.watchId?.S;
+        if (!request?.startsWith('REQUEST#') || !id) throw Error('Invalid watch pointer');
+        entries.push({request,id});
+      }
+      cursor = page.LastEvaluatedKey;
+    } while (cursor);
+    return entries;
+  }
+
+  async countWatches(partition: string) {
+    return (await this.pointers(partition)).length;
+  }
+
+  async clearWatches(partition: string, expected?: number) {
+    const entries = await this.pointers(partition);
+    if (expected !== undefined && entries.length !== expected) return null;
+    // DynamoDB permits 100 actions. Never separate an intent from its snapshot.
+    for (let i = 0; i < entries.length; i += 50) {
+      const TransactItems = entries.slice(i,i+50).flatMap(({request,id}) => [
+        {Delete:{TableName:this.table, Key:{pk:{S:partition},sk:{S:request}},
+          ConditionExpression:'watchId = :id', ExpressionAttributeValues:{':id':{S:id}}}},
+        {Delete:{TableName:this.table, Key:key(partition,id), ConditionExpression:'attribute_exists(pk)'}},
+      ]);
+      await this.send(new TransactWriteItemsCommand({TransactItems}));
+    }
+    return entries.length;
+  }
 
   async findRequest(partition: string, requestId: string) {
     const {Item} = await this.send(new GetItemCommand({
@@ -36,7 +119,7 @@ export class DynamoWatchStore implements WatchStore {
     return saved;
   }
 
-  async createOrReturn(partition: string, requestId: string, watch: ConnectionWatch) {
+  async createOrReturn(partition: string, requestId: string, watch: SavedWatch) {
     const intent = {pk:{S:partition}, sk:{S:`REQUEST#${requestId}`}};
     const put = (Item: Item) => ({Put:{
       TableName:this.table, Item, ConditionExpression:'attribute_not_exists(pk)',

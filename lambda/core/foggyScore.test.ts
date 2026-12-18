@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { foggyScore, scoreBand } from './foggyScore.ts';
+
+test('both endpoints of each display band', () => {
+  assert.deepEqual([0,14,15,39,40,64,65,84,85,100].map(scoreBand), [
+    'Shut in','Shut in','Heavy','Heavy','Fogged','Fogged','Hazy','Hazy','Clear run','Clear run',
+  ]);
+});
+
+test('null AQI and wind omit penalties across all visibility bands', () => {
+  assert.deepEqual([5000,1000,500,200,50,0].map(m => foggyScore(m,null,null).score),
+    [100,88,72,55,38,20]);
+  assert.deepEqual(foggyScore(null,50,0), {score:null,band:null});
+  assert.equal(foggyScore(0,401,0).score,0);
+});
+
+test('Indian AQI thresholds are inclusive with no wind reading', () => {
+  assert.deepEqual([50,51,100,101,200,201,300,301,400,401].map(aqi => foggyScore(5000,aqi,null).score),
+    [100,95,95,90,90,82,82,74,74,66]);
+});
+
+test('calm wind alone changes the display band below 2 km/h', () => {
+  assert.deepEqual(foggyScore(1000,null,2), {score:88,band:'Clear run'});
+  assert.deepEqual(foggyScore(1000,null,1.99), {score:80,band:'Hazy'});
+});

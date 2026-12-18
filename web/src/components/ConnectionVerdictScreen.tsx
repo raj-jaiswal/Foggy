@@ -113,7 +113,7 @@ export function ConnectionVerdictScreen({ fixtureCase }: ConnectionVerdictScreen
 
   const payload = !loading && result?.ok ? result : null;
   const apiError = !loading && result && !result.ok ? result.error : null;
-  const evaluated = payload && payload.verdict !== 'unknown' ? payload : null;
+  const evaluated = payload?.source === 'synthetic fixture' && payload.verdict !== 'unknown' ? payload : null;
   const abstained = payload && payload.verdict === 'unknown' ? payload : null;
 
   return (

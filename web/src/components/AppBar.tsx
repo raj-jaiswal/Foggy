@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { PLACE_OPTIONS } from '@/lib/fixtures';
 
@@ -35,6 +36,10 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
             {open ? 'expand_less' : 'expand_more'}
           </span>
         </button>
+        <Link href="/settings/" className="type-small inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4">
+          <span aria-hidden="true" className="foggy-icon">settings</span>
+          Settings
+        </Link>
       </div>
 
       {open ? (

@@ -27,7 +27,11 @@ export interface VisibilityPoint {
   band: FogBand;
 }
 
+export type ScoreBand = 'Clear run' | 'Hazy' | 'Fogged' | 'Heavy' | 'Shut in';
+
 export interface FogCurve {
+  score: number | null;
+  scoreBand: ScoreBand | null;
   place: { lat: number; lng: number; label: string };
   points: VisibilityPoint[];
   fogWindows: { start: string; end: string; worstMeters: number; worstAt: string }[];
@@ -278,7 +282,14 @@ export interface ConnectionEvaluationRequest {
   fixtureCase?: 'safe' | 'tight' | 'blocked';
 }
 
-export type ConnectionEvaluation = (ConnectionVerdict & {
+export type LiveConnectionEvaluation = ConnectionVerdict & {
+  source: 'railradar';
+  provider: 'RailRadar';
+  score: number;
+  scoreLabel: string;
+};
+
+export type ConnectionEvaluation = LiveConnectionEvaluation | (ConnectionVerdict & {
   source: 'synthetic fixture';
   fixtureCase: NonNullable<ConnectionEvaluationRequest['fixtureCase']>;
   score: number;
@@ -295,4 +306,6 @@ export type ConnectionEvaluation = (ConnectionVerdict & {
   verdictLine: string;
   computedAt: string;
 };
-export type { ConnectionWatch, CreateWatchRequest, StorageMode, WatchResponse, WatchListResponse } from './watches.ts';
+export type { DepartureWatch, DepartureWatchInput, FixtureWakePlan, SavedWatch, ConnectionWatch, CreateWatchRequest, StorageMode, WatchResponse, WatchListResponse } from './watches.ts';
+export type { DeviceSettings, SettingsResponse, ClearWatchesResponse } from './settings.ts';
+export type { StationSnapshot, StationData, RailOption, Alternatives, WakeRecheck } from './fixtureViews.ts';

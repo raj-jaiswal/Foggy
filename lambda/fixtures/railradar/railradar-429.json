@@ -1,0 +1,11 @@
+{
+  "success": false,
+  "error": {
+    "code": "TOO_MANY_REQUESTS",
+    "message": "You went over the per-minute limit or the monthly quota."
+  },
+  "meta": {
+    "timestamp": "2026-12-18T08:07:00+05:30",
+    "traceId": "0f4b2c1e-1111-4a2b-9c3d-000000000002"
+  }
+}

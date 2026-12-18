@@ -1,3 +1,4 @@
+import { ConnectionMode } from '@/components/ConnectionMode';
 import { Suspense } from 'react';
 import { ConnectionVerdictScreen } from '@/components/ConnectionVerdictScreen';
 import { Skeleton } from '@/components/Skeleton';
@@ -17,7 +18,7 @@ export default async function WatchVerdictPage({
 
   return (
     <Suspense fallback={<Skeleton />}>
-      <ConnectionVerdictScreen fixtureCase={fixtureCase} />
+      <ConnectionMode><ConnectionVerdictScreen fixtureCase={fixtureCase} /></ConnectionMode>
     </Suspense>
   );
 }

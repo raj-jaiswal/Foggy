@@ -1,6 +1,9 @@
 import type {
+  ClearWatchesResponse,
+  SettingsResponse,
   ConnectionEvaluationRequest,
   CreateWatchRequest,
+  DepartureWatchInput,
   WatchListResponse,
   WatchResponse,
 } from '@foggy/types';
@@ -26,7 +29,12 @@ export function describeWatchError(
     return "This watch isn't saved on this device.";
   }
   if (status === 422 || code === 'CANNOT_EVALUATE') {
-    return 'No verified verdict is available to save in the current API mode.';
+    return isSave
+      ? 'No supported fixture plan or verdict is available to save in the current API mode.'
+      : 'No verified verdict is available in the current API mode.';
+  }
+  if (status === 409 || code === 'REQUEST_ID_CONFLICT') {
+    return 'This save request conflicted with a previous request ID. Try saving again.';
   }
   if (status === 503 || code === 'STORE_NOT_CONFIGURED' || code === 'STORE_UNAVAILABLE') {
     return isSave
@@ -39,9 +47,9 @@ export function describeWatchError(
   return fallback;
 }
 
-async function fetchWatchJson<T extends WatchResponse | WatchListResponse>(
+export async function fetchWatchJson<T extends WatchResponse | WatchListResponse | SettingsResponse | ClearWatchesResponse>(
   path: string,
-  init: { method: 'GET' | 'POST'; body?: string; signal?: AbortSignal },
+  init: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: string; signal?: AbortSignal },
 ): Promise<WatchCallOutcome<T>> {
   const base = getApiBase();
   if (!base) {
@@ -146,9 +154,9 @@ async function fetchWatchJson<T extends WatchResponse | WatchListResponse>(
   }
 }
 
-/** Save a Connection watch snapshot via POST /watches without auto-retry. */
+/** Save a Connection or Departure watch snapshot via POST /watches without auto-retry. */
 export async function createWatch(
-  request: ConnectionEvaluationRequest,
+  request: ConnectionEvaluationRequest | DepartureWatchInput,
   signal?: AbortSignal,
 ): Promise<WatchCallOutcome<WatchResponse>> {
   // Keep an unresolved intent across navigation and reloads in this tab.

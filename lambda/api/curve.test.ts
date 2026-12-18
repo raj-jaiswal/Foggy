@@ -7,6 +7,8 @@ import { handler } from './index.ts';
 
 const { forecast, fetchedAt } = fixture;
 const now = Date.parse(fetchedAt);
+const hour = new Date(now + 330 * 60000).getUTCHours();
+const atHour = (index: number) => forecast.hourly.time[index] + ':00+05:30';
 const place = { lat: 25.5941, lng: 85.1376, label: 'Patna' };
 const event = { routeKey: 'GET /fog/curve', queryStringParameters: { lat: '25.5941', lng: '85.1376' } };
 
@@ -19,9 +21,11 @@ test('fixture returns 48 IST hours in metres without fetching', async t => {
   assert.equal(body.dataMode, 'fixtures');
   assert.equal(body.reading.source, 'fixture');
   assert.equal(body.reading.fetchedAt, fetchedAt);
-  assert.equal(body.reading.validAt, '2026-12-17T20:00:00+05:30');
-  assert.equal(body.reading.value, 5820);
-  assert.equal(body.sunrise, '2026-12-17T06:29:00+05:30');
+  assert.equal(body.reading.validAt, atHour(hour));
+  assert.equal(body.reading.value, forecast.hourly.visibility[hour]);
+  assert.equal(body.score, 100);
+  assert.equal(body.scoreBand, 'Clear run');
+  assert.equal(body.sunrise, forecast.daily.sunrise[0] + ':00+05:30');
   assert.equal(body.clearsAt, null);
   assert.equal(body.points.length, 48);
   for (const [i, point] of body.points.entries()) {
@@ -43,7 +47,7 @@ test('bands use inclusive thresholds in metres', () => {
 });
 
 function sample(values: (number | null)[]) {
-  const hourly = { time: forecast.hourly.time.slice(20, 20 + values.length), visibility: values };
+  const hourly = { time: forecast.hourly.time.slice(hour, hour + values.length), visibility: values };
   return parseForecast({ ...forecast, hourly }, place, fetchedAt, 'open-meteo', now);
 }
 
@@ -51,11 +55,11 @@ test('null gaps split windows and cannot prove clearance', () => {
   const curve = sample([0, null, 400, 1200]);
   assert.ok(curve);
   assert.deepEqual(curve.points.map(p => p.meters), [0,400,1200]);
-  assert.equal(curve.points[1].t, '2026-12-17T22:00:00+05:30');
+  assert.equal(curve.points[1].t, atHour(hour + 2));
   assert.equal(curve.fogWindows.length, 2);
   assert.equal(curve.clearsAt, null);
   assert.equal(sample([100,200])?.clearsAt, null);
-  assert.equal(sample([100,200,1000])?.clearsAt, '2026-12-17T22:00:00+05:30');
+  assert.equal(sample([100,200,1000])?.clearsAt, atHour(hour + 2));
 });
 
 test('missing current hour stays null even with future coverage', () => {
@@ -75,11 +79,17 @@ test('rejects incorrect units, wrong offset and expired live forecasts', () => {
   assert.equal(parseForecast(forecast, place, fetchedAt, 'open-meteo', now + 48*3600000), null);
 });
 
+test('recorded fixtures stay fresh when replayed hours later', () => {
+  const replay = parseForecast(forecast, place, fetchedAt, 'fixture', now + 12 * 3600000);
+  assert.equal(replay?.reading.stale, false);
+  assert.equal(replay?.reading.fetchedAt, fetchedAt);
+});
+
 test('freshness follows fetch age while forecast validity advances hourly', () => {
   const read = (age: number) => parseForecast(forecast, place, fetchedAt, 'open-meteo', now + age)?.reading;
   assert.equal(read(5400000)?.stale, false);
   assert.equal(read(5400001)?.stale, true);
-  assert.equal(read(5400001)?.validAt, '2026-12-17T22:00:00+05:30');
+  assert.equal(read(5400001)?.validAt, atHour(Math.floor((now + 5400001 - Date.parse(atHour(0))) / 3600000)));
 });
 
 test('live timeout and empty provider data return unavailable without fixture fallback', async t => {
@@ -103,7 +113,7 @@ test('live route uses the requested grid and retains live provenance on partial 
   process.env.DATA_MODE = 'live';
   t.mock.method(Date, 'now', () => now);
   const visibility: (number | null)[] = [...forecast.hourly.visibility];
-  visibility[20] = null;
+  visibility[hour] = null;
   const spy = t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ ...forecast, hourly: { ...forecast.hourly, visibility } }));
   const result = await handler(event);
@@ -115,10 +125,52 @@ test('live route uses the requested grid and retains live provenance on partial 
   assert.equal(params.get('latitude'), '25.5941');
   assert.equal(params.get('longitude'), '85.1376');
   assert.equal(params.get('timezone'), 'Asia/Kolkata');
-  assert.equal(params.get('hourly'), 'visibility');
+  assert.equal(params.get('hourly'), 'visibility,wind_speed_10m');
+  assert.equal(params.get('wind_speed_unit'), 'kmh');
   const body = JSON.parse(result.body);
   assert.equal(body.dataMode, 'live');
   assert.equal(body.reading.source, 'open-meteo');
   assert.equal(body.reading.value, null);
+  assert.equal(body.score, null);
+  assert.equal(body.scoreBand, null);
   assert.equal(body.points.length, 47);
+});
+
+test('wind matches the current forecast hour across a visibility gap and requires km/h', () => {
+  const visibility: (number | null)[] = [...forecast.hourly.visibility];
+  visibility[hour - 1] = null;
+  visibility[hour] = 6000;
+  const winds = visibility.map((_,i) => i === hour ? 1 : 9);
+  for (const unit of ['km/h','m/s']) {
+    const curve = parseForecast({
+      ...forecast, hourly: {...forecast.hourly, visibility, wind_speed_10m: winds},
+      hourly_units: {...forecast.hourly_units, wind_speed_10m: unit},
+    }, place, fetchedAt, 'fixture', now);
+    assert.equal(curve?.score, unit === 'km/h' ? 92 : 100);
+  }
+});
+
+test('synthetic Patna fog tracks the current IST hour and clears three hours later across midnight', async t => {
+  process.env.DATA_MODE = 'fixtures';
+  const clock = Date.parse('2027-01-02T23:15:00+05:30');
+  t.mock.method(Date, 'now', () => clock);
+  const spy = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected request'); });
+  const response = await handler({ ...event, queryStringParameters: { lat: '25.7000', lng: '85.2000' } });
+  assert.equal(response.statusCode, 200);
+  const curve = JSON.parse(response.body);
+  assert.equal(curve.reading.note, 'Synthetic fog demo. Not a real forecast.');
+  assert.equal(curve.reading.fetchedAt, new Date(clock).toISOString());
+  assert.equal(curve.points.length, 48);
+  assert.equal(curve.reading.value, 340);
+  assert.equal(curve.points[0].t, '2027-01-02T19:00:00+05:30');
+  assert.equal(curve.fogWindows.length, 1);
+  assert.ok(Date.parse(curve.fogWindows[0].start) <= clock && clock <= Date.parse(curve.fogWindows[0].end));
+  assert.deepEqual(curve.fogWindows[0], {
+    start: '2027-01-02T21:00:00+05:30', end: '2027-01-03T01:00:00+05:30',
+    worstAt: '2027-01-02T23:00:00+05:30', worstMeters: 340,
+  });
+  assert.equal(curve.clearsAt, '2027-01-03T02:00:00+05:30');
+  assert.equal(curve.score, 47);
+  assert.equal(curve.scoreBand, 'Fogged');
+  assert.equal(spy.mock.callCount(), 0);
 });

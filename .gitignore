@@ -11,3 +11,5 @@ dist/
 /web/out/
 /web/next-env.d.ts
 /web/AGENTS.md
+
+.railradar-usage.sqlite*

@@ -7,7 +7,7 @@ import { time } from '../core/railTime.ts';
 import type { TimedService } from '../core/railTypes.ts';
 import { syntheticRailCases } from '../fixtures/railCases.ts';
 
-function validRequest(value: unknown): value is ConnectionEvaluationRequest {
+export function validRequest(value: unknown): value is ConnectionEvaluationRequest {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
   const keys = ['train1Id','train2Id','serviceDate','interchange','walkMinutes','boardingBuffer','fixtureCase'];
@@ -20,24 +20,25 @@ function validRequest(value: unknown): value is ConnectionEvaluationRequest {
     (r.fixtureCase === undefined || (typeof r.fixtureCase === 'string' && Object.hasOwn(syntheticRailCases,r.fixtureCase)));
 }
 
-function leg(service: TimedService, expectedArrival: string | null, expectedDeparture: string | null): TrainLeg {
+export function leg(service: TimedService, expectedArrival: string | null, expectedDeparture: string | null,
+  source: 'fixture' | 'live' = 'fixture'): TrainLeg {
   return {
     trainNumber: service.id, trainName: null, fromCode: service.from, fromName: null,
     toCode: service.to, toName: null, scheduledDeparture: service.scheduledDeparture,
     scheduledArrival: service.scheduledArrival, expectedArrival, expectedDeparture,
     delayMinutes: service.delayMinutes ?? null, delayKnown: service.delayMinutes != null,
-    delaySource: 'fixture', platform: null, platformChangedFrom: null, reliability: 'unknown',
+    delaySource: source, platform: service.platform ?? null, platformChangedFrom: null, reliability: 'unknown',
     lastReportAt: service.reportedAt ?? null, positionNote: null,
   };
 }
 
-function invalid(message: string) {
+export function invalid(message: string) {
   return {ok:false, error:{code:'BAD_INPUT', message, retryable:false}} as const;
 }
 
 /** Validate a read-only request and evaluate only server-owned fixture snapshots. */
 export function evaluationResponse(body: string | undefined, dataMode: 'fixtures' | 'live',
-  clock = Date.now): ApiResult<ConnectionEvaluation> {
+  clock = Date.now): ApiResult<Exclude<ConnectionEvaluation,{source:"railradar"}>> {
   let request: unknown;
   try {
     request = JSON.parse(body ?? '');

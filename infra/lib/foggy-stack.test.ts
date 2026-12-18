@@ -6,8 +6,9 @@ import { FoggyStack } from './foggy-stack.ts';
 test('fixture stack exposes health and fog routes and keeps a private site origin', () => {
   const app = new App({ outdir: 'cdk.out/test' });
   const template = Template.fromStack(new FoggyStack(app));
-  template.resourceCountIs('AWS::ApiGatewayV2::Route', 9);
-  for (const RouteKey of ['GET /watches','GET /watches/{id}','POST /watches']) {
+  template.resourceCountIs('AWS::ApiGatewayV2::Route', 14);
+  for (const RouteKey of ['GET /air/stations','GET /watches','GET /watches/{id}','POST /watches',
+    'DELETE /watches','GET /settings','PUT /settings','DELETE /settings']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey });
   }
   const [table] = Object.keys(template.findResources('AWS::DynamoDB::Table'));
@@ -15,14 +16,14 @@ test('fixture stack exposes health and fog routes and keeps a private site origi
     Environment:{Variables:{ TABLE_NAME:{Ref:table} }},
   });
   template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-    CorsConfiguration:{AllowHeaders:Match.arrayWith(['x-device-id'])},
+    CorsConfiguration:{AllowMethods:Match.arrayWith(['PUT','DELETE']),AllowHeaders:Match.arrayWith(['x-device-id'])},
   });
   // Both writes in TransactWriteItems are conditional Puts on this one table.
   template.resourceCountIs('AWS::IAM::Policy', 1);
   template.hasResourceProperties('AWS::IAM::Policy', {
     PolicyDocument:{Statement:[Match.objectLike({
       Effect:'Allow', Resource:[{'Fn::GetAtt':[table,'Arn']}],
-      Action:['dynamodb:PutItem','dynamodb:GetItem','dynamodb:Query'],
+      Action:['dynamodb:PutItem','dynamodb:GetItem','dynamodb:Query','dynamodb:DeleteItem'],
     })]},
   });
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /connection/evaluate' });

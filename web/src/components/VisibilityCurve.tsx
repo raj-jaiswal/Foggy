@@ -3,7 +3,7 @@ import { StateBlock } from '@/components/StateBlock';
 
 export interface VisibilityCurveProps {
   points: VisibilityPoint[];
-  fogWindows: FogCurve['fogWindows'];
+  fogWindows?: FogCurve['fogWindows'];
   clearsAt: string | null;
   modeLabel: string;
   sourceLabel: string;
@@ -13,11 +13,11 @@ export interface VisibilityCurveProps {
 }
 
 const CHART_WIDTH = 560;
-const CHART_HEIGHT = 176;
+const CHART_HEIGHT = 198;
 const PAD_TOP = 16;
-const PAD_BOTTOM = 28;
-const PAD_LEFT = 4;
-const PAD_RIGHT = 4;
+const PAD_BOTTOM = 56;
+const PAD_LEFT = 30;
+const PAD_RIGHT = 92;
 const MAX_METERS = 6000;
 const HOUR_MS = 3600000;
 
@@ -26,10 +26,10 @@ function formatHour(iso: string): string {
   return match ? match[1] : iso.slice(0, 5);
 }
 
-function yForMeters(meters: number): number {
-  const clamped = Math.max(0, Math.min(MAX_METERS, meters));
+function yForMeters(meters: number, ceiling: number): number {
+  const clamped = Math.max(0, Math.min(ceiling, meters));
   const usableHeight = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
-  return PAD_TOP + usableHeight * (1 - clamped / MAX_METERS);
+  return PAD_TOP + usableHeight * (1 - clamped / ceiling);
 }
 
 function xForTime(ms: number, minMs: number, spanMs: number): number {
@@ -102,38 +102,41 @@ export function VisibilityCurve({
   const maxMs = parsed[parsed.length - 1].ms;
   const spanMs = maxMs - minMs;
 
+  const ceiling = Math.max(MAX_METERS, ...parsed.map(pt => pt.meters));
   const coords: CoordPoint[] = parsed.map((pt) => ({
     x: xForTime(pt.ms, minMs, spanMs),
-    y: yForMeters(pt.meters),
+    y: yForMeters(pt.meters, ceiling),
     ms: pt.ms,
     label: pt.label,
   }));
 
   const segments = splitSegments(coords);
   const baselineY = CHART_HEIGHT - PAD_BOTTOM;
-  const y1000 = yForMeters(1000);
-  const y500 = yForMeters(500);
+  const y1000 = yForMeters(1000, ceiling);
+  const y500 = yForMeters(500, ceiling);
 
-  const tickIndices = [
-    0,
-    Math.floor((coords.length - 1) / 3),
-    Math.floor(((coords.length - 1) * 2) / 3),
-    coords.length - 1,
-  ];
-  const uniqueTicks = Array.from(new Set(tickIndices));
+  const step = 12 * HOUR_MS;
+  const offset = 5.5 * HOUR_MS;
+  const ticks = [];
+  for (let ms = Math.ceil((minMs + offset) / step) * step - offset; ms <= maxMs; ms += step) {
+    const local = new Date(ms + offset).toISOString();
+    const hour = local.slice(11, 16);
+    const day = hour === '00:00' ? local.slice(8, 10) + '/' + local.slice(5, 7) : '';
+    ticks.push({ ms, day, hour, x: xForTime(ms, minMs, spanMs) });
+  }
+  const right = CHART_WIDTH - PAD_RIGHT;
   const strokeColor = stale ? 'var(--color-muted)' : 'var(--color-frost)';
   const fillColor = stale ? 'var(--color-skel)' : 'var(--color-frost-tint)';
-  const showClearance = fogWindows.length > 0 || clearsAt !== null;
 
   return (
     <section aria-label="Visibility curve" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-2">
           <h2 className="type-label">Forecast visibility (m)</h2>
-          {showClearance && clearsAt ? (
+          {clearsAt ? (
             <span className="type-data-small">Clears {formatHour(clearsAt)}</span>
           ) : null}
-          {fogWindows.length === 0 && clearsAt === null ? (
+          {fogWindows?.length === 0 && clearsAt === null ? (
             <span className="type-data-small">No fog windows</span>
           ) : null}
         </div>
@@ -149,29 +152,10 @@ export function VisibilityCurve({
           aria-label={`Forecast visibility from ${coords[0].label} to ${coords[coords.length - 1].label}`}
           className="block h-auto w-full overflow-visible"
         >
-          <line
-            x1={PAD_LEFT}
-            x2={CHART_WIDTH - PAD_RIGHT}
-            y1={y1000}
-            y2={y1000}
-            stroke="var(--color-line)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-          <line
-            x1={PAD_LEFT}
-            x2={CHART_WIDTH - PAD_RIGHT}
-            y1={y500}
-            y2={y500}
-            stroke="var(--color-line)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-
           {segments.map((seg) => {
             const first = seg[0];
             const last = seg[seg.length - 1];
-            const segKey = `${first.label}-${last.label}`;
+            const segKey = `${first.ms}-${last.ms}`;
 
             if (seg.length === 1) {
               return (
@@ -208,27 +192,47 @@ export function VisibilityCurve({
             );
           })}
 
-          {uniqueTicks.map((idx) => {
-            const pt = coords[idx];
-            const anchor =
-              idx === 0 ? 'start' : idx === coords.length - 1 ? 'end' : 'middle';
+          {fogWindows?.map(window => {
+            const start = Date.parse(window.start);
+            const end = Date.parse(window.end);
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end < minMs || start > maxMs) return null;
+            const left = xForTime(Math.max(start, minMs), minMs, spanMs);
+            const right = xForTime(Math.min(end, maxMs), minMs, spanMs);
             return (
-              <text
-                key={`${pt.label}-${idx}`}
-                x={pt.x}
-                y={CHART_HEIGHT - 6}
-                textAnchor={anchor}
-                fill="var(--color-muted)"
-                fontSize="11"
-                fontFamily="var(--font-mono)"
-              >
-                {pt.label}
-              </text>
+              <g key={window.start}>
+                <title>{`Fog window ${window.start} to ${window.end}`}</title>
+                <rect x={left - 2} y={PAD_TOP} width={right - left + 4}
+                  height={baselineY - PAD_TOP} fill="var(--color-accent)" opacity="0.16" />
+                <line x1={left} x2={right} y1={PAD_TOP} y2={PAD_TOP}
+                  stroke="var(--color-accent)" strokeWidth="5" strokeLinecap="round" />
+              </g>
             );
           })}
+
+          {[
+            { label: '1,000 m', y: y1000, labelY: Math.min(y1000, y500 - 20) },
+            { label: '500 m', y: y500, labelY: y500 },
+          ].map(({ label, y, labelY }) => (
+            <g key={label} stroke="var(--color-accent)" strokeWidth="2">
+              <line x1={PAD_LEFT} x2={right} y1={y} y2={y} strokeDasharray="6 4" />
+              <line x1={right} x2={right + 14} y1={y} y2={labelY} />
+              <text x={right + 18} y={labelY + 5} stroke="none" fill="var(--color-accent)"
+                fontSize="16" fontFamily="var(--font-mono)">{label}</text>
+            </g>
+          ))}
+          {ticks.map(({ ms, x, day, hour }) => (
+            <g key={ms} fill="var(--color-muted)">
+              <line x1={x} x2={x} y1={baselineY} y2={baselineY + 6} stroke="currentColor" />
+              <text x={x} y={baselineY + 26} fontSize="16" fontFamily="var(--font-mono)" textAnchor="middle">
+                {hour}
+                {day && <tspan x={x} dy="20">{day}</tspan>}
+              </text>
+            </g>
+          ))}
         </svg>
 
         <p className="type-data-small mt-2">
+          {fogWindows?.length ? 'Amber marks forecast fog windows. ' : null}
           Dashed thresholds: 1,000 m fog · 500 m thick fog
           {segments.length > 1 ? ' · Gaps indicate missing hours' : ''}
         </p>

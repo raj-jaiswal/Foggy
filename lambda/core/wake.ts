@@ -1,0 +1,52 @@
+import type { DepartureWatchInput, FixtureWakePlan } from '../../packages/types/index.ts';
+import { previewDeparture } from './departure.ts';
+import { fogEffect } from './fogBand.ts';
+
+const factors = { 'two-wheeler': 85, car: 100, auto: 115 };
+interface WakeForecast {
+  routeId: string;
+  freeFlowSeconds: number;
+  asOf: string;
+  hours: {validAt: string; meters: number | null}[];
+}
+
+/** Calculate a first wake plan from synthetic route seconds and matching IST forecast hours. */
+export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast): FixtureWakePlan | null {
+  const { deadline, mode, bufferMinutes = 10, parkAndWalkMinutes = 5, prepMinutes = 45 } = input;
+  const { freeFlowSeconds, hours, asOf } = forecast;
+  if (input.routeId !== forecast.routeId || !Object.hasOwn(factors,mode) ||
+      !Number.isSafeInteger(freeFlowSeconds) || freeFlowSeconds <= 0 ||
+      !Number.isFinite(Date.parse(asOf)) ||
+      ![parkAndWalkMinutes,bufferMinutes,prepMinutes].every(n => Number.isSafeInteger(n) && n >= 0)) return null;
+
+  const modeMultiplier = factors[mode] / 100;
+  const baseMinutes = Math.round(freeFlowSeconds * factors[mode] / 6000);
+  let best: FixtureWakePlan | null = null;
+  // Evaluate each hour independently; keep the earliest self-consistent leave time.
+  for (const {validAt,meters} of hours) {
+    const fog = fogEffect(meters);
+    if (fog.multiplier === null || meters === null || !validAt.endsWith(':00:00+05:30')) continue;
+    const travelMinutes = Math.round(baseMinutes * fog.multiplier);
+    const fogExtraMinutes = travelMinutes - baseMinutes;
+    const timing = previewDeparture({
+      deadline, routeMinutes:baseMinutes, routeSource:'fixture', fogExtraMinutes,
+      bufferMinutes, parkAndWalkMinutes, prepMinutes,
+    });
+    if (!timing || timing.leaveBy.slice(0,13) !== validAt.slice(0,13) ||
+        Date.parse(timing.wakeBy) < Date.parse(asOf) || (best && best.leaveBy <= timing.leaveBy)) continue;
+    best = {
+      ...timing, mode, freeFlowSeconds, baseMinutes, travelMinutes, modeMultiplier,
+      fogMultiplier:fog.multiplier, fogBand:fog.band, source:'synthetic fixture',
+      computedAt:asOf, dataMode:'fixtures', previousWakeBy:null, deltaMinutes:null,
+      visibilityAtDeparture:{value:meters, validAt, fetchedAt:asOf, source:'fixture',
+        assumed:true, stale:false, note:'Synthetic hourly visibility in metres.'},
+      arithmetic:[
+        `${freeFlowSeconds} s / 60 x ${modeMultiplier} rounded = ${baseMinutes} min base`,
+        `${baseMinutes} x ${fog.multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min assumed fog)`,
+        `${timing.deadline} - ${travelMinutes} travel - ${parkAndWalkMinutes} park/walk - ${bufferMinutes} buffer = ${timing.leaveBy}`,
+        timing.arithmetic[1],
+      ],
+    };
+  }
+  return best;
+}

@@ -41,7 +41,8 @@ test('local memory JSON create, list, reopen and device preflights',async t=>{
   const origin='http://127.0.0.1:3100';
   const headers={origin,'x-device-id':randomBytes(32).toString('base64url')};
   const url=`${base}/watches`;
-  for(const [path,method] of [[url,'POST'],[url,'GET'],[`${url}/id`,'GET']]){
+  for(const [path,method] of [[url,'POST'],[url,'DELETE'],
+    [`${base}/settings`,'GET'],[`${base}/settings`,'PUT'],[`${base}/settings`,'DELETE'],[url,'GET'],[`${url}/id`,'GET']]){
     const pre=await fetch(path,{method:'OPTIONS',headers:{origin,
       'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'content-type,x-device-id'}});
     assert.equal(pre.status,204);

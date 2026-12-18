@@ -11,6 +11,9 @@ export interface Service {
 
 export interface TimedService extends Service {
   reportedAt?: string;
+  expectedArrival?: string;
+  expectedDeparture?: string;
+  platform?: string;
   delayMinutes?: number | null;
 }
 

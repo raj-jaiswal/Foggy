@@ -29,11 +29,11 @@ test('scores clamp, sigma scales and verdict thresholds use rounded scores', () 
   }
 });
 
-test('fixture cases adjust only the incoming delay and share the same IST cutoff', () => {
+test('fixture cases adjust only the incoming delay and share the same IST cutoff', async () => {
   for (const [scenario,delay,margin,score] of [
     ['safe',10,9,82], ['tight',13,6,73], ['blocked',20,-1,46],
   ] as const) {
-    const result = railEvaluation({mode:'fixtures',scenario});
+    const result = await railEvaluation({mode:'fixtures',scenario});
     assert.equal(result.source,'synthetic fixture');
     assert.equal(result.verdict,scenario);
     assert.equal(result.expectedIncomingDelay,delay);
@@ -69,9 +69,9 @@ test('midnight transfer requires explicit next day and matching service date', (
   assert.equal(result.expectedArrival,'2027-01-01T00:00:00+05:30');
 });
 
-test('missing or stale reports abstain without fixture fallback in live mode', t => {
+test('missing or stale reports abstain without fixture fallback in live mode', async t => {
   const spy=t.mock.method(globalThis,'fetch',()=>{throw Error('network');});
-  assert.equal(railEvaluation({mode:'live',journey:safe}).verdict,'unknown');
+  assert.equal((await railEvaluation({mode:'live',journey:safe})).verdict,'unknown');
   assert.equal(spy.mock.callCount(),0);
   assert.equal(evaluateConnection(null).score,null);
   assert.equal(evaluateConnection({...safe,incoming:{...safe.incoming,delayMinutes:null}}).score,null);

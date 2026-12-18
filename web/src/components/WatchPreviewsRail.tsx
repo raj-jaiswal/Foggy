@@ -244,6 +244,9 @@ export function WatchPreviewsRail({
                 : 'Open'}
           </span>
         </Link>
+        <Link href="/air/" className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
+          View air stations
+        </Link>
       </div>
     </section>
   );

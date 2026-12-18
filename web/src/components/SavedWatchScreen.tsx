@@ -46,6 +46,13 @@ export function SavedWatchScreen() {
       }
       setLoading(false);
       if (outcome.response.ok) {
+        if (outcome.response.watch.kind !== 'connection') {
+          setErrorState({
+            status: 400,
+            message: 'This watch is a departure wake card, not a connection watch.',
+          });
+          return;
+        }
         setWatch(outcome.response.watch);
         setStorageMode(outcome.response.storageMode);
         return;
@@ -84,6 +91,13 @@ export function SavedWatchScreen() {
       }
       setLoading(false);
       if (outcome.response.ok) {
+        if (outcome.response.watch.kind !== 'connection') {
+          setErrorState({
+            status: 400,
+            message: 'This watch is a departure wake card, not a connection watch.',
+          });
+          return;
+        }
         setWatch(outcome.response.watch);
         setStorageMode(outcome.response.storageMode);
         return;
@@ -158,11 +172,17 @@ export function SavedWatchScreen() {
           }
         />
       ) : watch ? (
-        <ConnectionVerdictView
-          evaluated={watch.verdict}
-          savedAt={watch.createdAt}
-          storageMode={storageMode ?? undefined}
-        />
+        <>
+          <Link href={`/watch/alternatives/?id=${encodeURIComponent(watch.id)}`}
+            className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
+            View synthetic alternatives
+          </Link>
+          <ConnectionVerdictView
+            evaluated={watch.verdict}
+            savedAt={watch.createdAt}
+            storageMode={storageMode ?? undefined}
+          />
+        </>
       ) : null}
     </main>
   );

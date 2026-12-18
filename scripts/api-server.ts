@@ -26,17 +26,19 @@ export const server = createServer(async (req, res) => {
   let body = '';
   const match = /^\/watches\/([^/]+)$/.exec(url.pathname);
   const watches = url.pathname === '/watches';
-  if (watches || match || url.pathname === '/connection/evaluate') {
+  const settings = url.pathname === '/settings';
+  if (settings || watches || match || url.pathname === '/connection/evaluate') {
     const method = req.headers['access-control-request-method'];
     if (req.method === 'OPTIONS' && req.headers.origin === origin &&
-        ((method === 'POST' && !match) || (method === 'GET' && (watches || match)))) {
+        ((method === 'POST' && !match && !settings) || (method === 'GET' && (settings || watches || match)) ||
+         (method === 'PUT' && settings) || (method === 'DELETE' && (watches || settings)))) {
       res.writeHead(204, {
         'Access-Control-Allow-Methods': method,
-        'Access-Control-Allow-Headers': watches || match ? 'Content-Type, x-device-id' : 'Content-Type',
+        'Access-Control-Allow-Headers': settings || watches || match ? 'Content-Type, x-device-id' : 'Content-Type',
       }).end();
       return;
     }
-    if (req.method === 'POST') {
+    if (req.method === 'POST' || req.method === 'PUT') {
       req.setEncoding('utf8');
       try {
         for await (const chunk of req) {

@@ -4,6 +4,7 @@ import type { ApiResult, FogCurve } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
+import { NumberBig } from '@/components/NumberBig';
 import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { VisibilityCurve } from '@/components/VisibilityCurve';
@@ -128,13 +129,13 @@ export function TodayScreen() {
   const modeLabel = liveCurve
     ? liveCurve.dataMode === 'live'
       ? 'Live'
-      : 'Recorded replay'
+      : liveCurve.reading.assumed ? 'Synthetic demo' : 'Recorded replay'
     : apiError
       ? 'Unavailable'
       : 'Illustrative demo';
 
   const curveSourceLabel = liveCurve
-    ? 'Open-Meteo model forecast'
+    ? liveCurve.reading.assumed ? 'Synthetic fixture' : 'Open-Meteo model forecast'
     : fixture.curve.sourceLabel;
 
   const curveTimestampLabel = liveCurve
@@ -143,16 +144,6 @@ export function TodayScreen() {
 
   const conditions: TodayConditionItem[] = liveCurve
     ? [
-      {
-        label: 'Forecast visibility',
-        value:
-          liveCurve.reading.value !== null
-            ? liveCurve.reading.value.toLocaleString('en-IN')
-            : 'Unavailable',
-        unit: liveCurve.reading.value !== null ? 'm' : '',
-        provenance: `Valid ${formatIstDateTime(liveCurve.reading.validAt)}`,
-        muted: liveCurve.reading.stale || liveCurve.reading.value === null,
-      },
       {
         label: 'Fog windows',
         value: String(liveCurve.fogWindows.length),
@@ -170,7 +161,7 @@ export function TodayScreen() {
         muted: liveCurve.reading.stale,
       },
     ]
-    : fixture.conditions;
+    : fixture.conditions.filter(item => item.label !== 'Foggy score');
 
   const decisionEyebrow = liveCurve
     ? liveCurve.reading.stale
@@ -237,7 +228,7 @@ export function TodayScreen() {
         </div>
         {isReplayMode ? (
           <p className="type-small pb-2 text-muted">
-            Replay mode: only Patna has a recorded forecast. Other cities return unavailable.
+            Patna uses a recorded forecast. The fog demo is synthetic.
           </p>
         ) : null}
       </div>
@@ -276,6 +267,9 @@ export function TodayScreen() {
             </div>
 
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link href="/watch/new/" className="type-body inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+                New watch
+              </Link>
               {showRefreshPrimary ? (
                 <>
                   <button
@@ -324,9 +318,24 @@ export function TodayScreen() {
             </div>
           </section>
 
+          {liveCurve?.score != null && (
+            <section aria-label="Foggy score" className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line pb-4">
+              <div>
+                <h2 className="type-label">Foggy score</h2>
+                <NumberBig value={String(liveCurve.score)} muted={liveCurve.reading.stale} />
+                <p className="type-small text-muted">{liveCurve.scoreBand}</p>
+              </div>
+              <div className="space-y-1 border-l border-line pl-4">
+                <p className="type-label">Forecast visibility</p>
+                <p className="type-data">{liveCurve.reading.value?.toLocaleString('en-IN')} m</p>
+                <p className="type-data-small">Valid {formatIstDateTime(liveCurve.reading.validAt)}</p>
+              </div>
+            </section>
+          )}
+
           <section
             aria-label="Current conditions"
-            className="grid grid-cols-1 divide-y divide-line border-b border-line pb-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            className="grid grid-cols-1 divide-y divide-line border-b border-line pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0"
           >
             {conditions.map((item, idx) => (
               <div
@@ -358,6 +367,10 @@ export function TodayScreen() {
                 stale={liveCurve ? liveCurve.reading.stale : fixture.curve.stale}
                 errorMessage={apiError ? apiError.message : null}
               />
+              <Link href={`/curve/?place=${encodeURIComponent(place.label)}`}
+                className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
+                View 48-hour fog curve
+              </Link>
             </div>
 
             <WatchPreviewsRail
@@ -372,6 +385,10 @@ export function TodayScreen() {
 
           <section id="sources" aria-label="Sources and provenance" className="space-y-3 pt-1">
             <h2 className="type-label">Sources and provenance</h2>
+            <Link href={`/sources/?place=${encodeURIComponent(place.label)}`}
+              className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
+              View all sources
+            </Link>
             <p className="type-small text-text">
               Mode: {modeLabel} · Source: {curveSourceLabel} · {curveTimestampLabel}. Watch
               previews use fixture/sample inputs in replay mode and do not save, schedule, or send
