@@ -1,5 +1,5 @@
 import type { DepartureWatch } from '@foggy/types';
-import { formatIstDateTime } from '@/lib/forecastText';
+import { formatIstDateTime, formatIstHour } from './forecastText';
 
 function toIcsUtc(iso: string): string {
   const date = new Date(Date.parse(iso));
@@ -20,7 +20,7 @@ function escapeIcsText(raw: string): string {
     .replace(/,/g, '\\,');
 }
 
-/** Generate a valid .ics calendar file from a saved DepartureWatch without any VALARM. */
+/** Generate a valid .ics calendar file from a saved DepartureWatch with a display alarm at wake time. */
 export function buildDepartureIcs(watch: DepartureWatch): string {
   const wakeMs = Date.parse(watch.plan.wakeBy);
   const dtStart = toIcsUtc(watch.plan.wakeBy);
@@ -28,12 +28,15 @@ export function buildDepartureIcs(watch: DepartureWatch): string {
   const dtStamp = toIcsUtc(watch.createdAt);
   const uid = `foggy-${watch.id}@foggy.local`;
 
+  const live = watch.plan.dataMode === 'live';
   const summary = escapeIcsText(
-    `Foggy synthetic demo: wake ${formatIstDateTime(watch.plan.wakeBy)}`,
+    live
+      ? `Foggy: wake ${formatIstHour(watch.plan.wakeBy)} for your ${formatIstHour(watch.plan.deadline)} deadline`
+      : `Foggy synthetic demo: wake ${formatIstDateTime(watch.plan.wakeBy)}`,
   );
   const description = escapeIcsText(
     [
-      'Synthetic demo wake card (not a live schedule or alarm).',
+      live ? 'Foggy wake card.' : 'Synthetic demo wake card.',
       `Route: ${watch.inputs.routeId} (${watch.inputs.mode})`,
       `Wake by: ${formatIstDateTime(watch.plan.wakeBy)}`,
       `Leave by: ${formatIstDateTime(watch.plan.leaveBy)}`,
@@ -45,7 +48,7 @@ export function buildDepartureIcs(watch: DepartureWatch): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Foggy//Synthetic Demo Wake Card//EN',
+    live ? 'PRODID:-//Foggy//Wake Card//EN' : 'PRODID:-//Foggy//Synthetic Demo Wake Card//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
@@ -54,6 +57,11 @@ export function buildDepartureIcs(watch: DepartureWatch): string {
     `DTEND:${dtEnd}`,
     `SUMMARY:${summary}`,
     `DESCRIPTION:${description}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:Wake up for your Foggy deadline',
+    'TRIGGER:PT0M',
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',

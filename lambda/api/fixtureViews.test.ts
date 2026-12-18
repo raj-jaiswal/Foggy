@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
+delete process.env.OPENAQ_API_KEY;
 import type { StationSnapshot, RailOption } from '../../packages/types/index.ts';
 import { MemoryWatchStore } from '../storage/watchStore.ts';
 import { route } from './index.ts';

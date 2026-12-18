@@ -76,7 +76,7 @@ export async function liveForecast(place: FogCurve['place']) {
       daily: 'sunrise,sunset', timezone: 'Asia/Kolkata', forecast_days: '2',
     });
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-      signal: AbortSignal.timeout(2000), redirect: 'error',
+      signal: AbortSignal.timeout(8000), redirect: 'error',
     });
     if (!response.ok) return null;
     const raw: unknown = await response.json();

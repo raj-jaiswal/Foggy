@@ -1,8 +1,11 @@
+import { shareResponse } from './share.ts';
 import { configuredStore } from '../storage/dynamoWatchStore.ts';
 import type { WatchStore } from '../storage/watchStore.ts';
 import { type ApiEvent, watchResponse } from './watches.ts';
 import { liveConnection } from './liveConnection.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
+import { PLACE_OPTIONS } from '../../packages/types/places.ts';
+import { openaqStations } from '../adapters/openaq.ts';
 import { cpcbStations } from '../adapters/cpcb.ts';
 import { airStations } from '../fixtures/airStations.ts';
 import type { StationData } from '../../packages/types/index.ts';
@@ -38,6 +41,7 @@ export function handler(event: ApiEvent) {
 /** Dispatch HTTP API events with a server-selected watch store. */
 export async function route(event: ApiEvent, store: WatchStore | null) {
   const dataMode = process.env.DATA_MODE === 'live' ? 'live' : 'fixtures';
+  if (['POST /share','POST /share/card','GET /share'].includes(event.routeKey)) return shareResponse(event,store);
   if (event.routeKey === 'GET /health') {
     if (!store) return json(503,{ok:false,error:{
       code:'STORE_NOT_CONFIGURED',message:'Watch storage is not configured.',retryable:false,
@@ -66,6 +70,17 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     const city = event.queryStringParameters?.city?.trim() || 'Patna';
     const {stations,reason} = dataMode === 'fixtures'
       ? {stations:airStations(Date.now()),reason:undefined} : await cpcbStations(city);
+    if (dataMode === 'live' && !stations.length && process.env.OPENAQ_API_KEY?.trim()) {
+      const query = event.queryStringParameters;
+      const known = PLACE_OPTIONS.find(p => p.cpcbCity.toLowerCase() === city.toLowerCase());
+      const explicit = query?.lat !== undefined || query?.lng !== undefined;
+      const lat = explicit ? coordinate(query?.lat,90) : known?.lat;
+      const lng = explicit ? coordinate(query?.lng,180) : known?.lng;
+      if (lat != null && lng != null) {
+        const nearby = await openaqStations(lat,lng,id);
+        if (nearby) return json<StationData>(200,{ok:true,dataMode,source:'openaq',stations:nearby});
+      }
+    }
     return json<StationData>(200, {
       ok:true, dataMode, source:dataMode === 'fixtures' ? 'synthetic fixture' : stations.length ? 'CPCB' : 'unavailable',
       reason,

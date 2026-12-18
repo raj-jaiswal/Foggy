@@ -12,13 +12,13 @@ export type DepartureWatchInput = {
   parkAndWalkMinutes?: number;
   bufferMinutes?: number;
   prepMinutes?: number;
-} & ({routeSource?: undefined} | {routeSource:'manual'; routeMinutes:number} |
+} & ({routeSource?: undefined} | {routeSource:'manual'; routeMinutes:number; destLat?:number; destLng?:number} |
   ({routeSource:'osrm'} & RouteCoordinates));
 
 export interface FixtureWakePlan extends Omit<DeparturePreview,'arithmetic'> {
   arithmetic: string[];
-  source: 'synthetic fixture';
-  dataMode: 'fixtures';
+  source: 'synthetic fixture' | 'open-meteo';
+  dataMode: 'fixtures' | 'live';
   computedAt: string;
   mode: WakePlan['mode'];
   freeFlowSeconds: number;

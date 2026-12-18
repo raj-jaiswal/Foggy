@@ -37,7 +37,7 @@ export async function fetchAirForecast(lat: number, lng: number) {
   });
   try {
     const response = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`, {
-      signal: AbortSignal.timeout(2000), redirect: 'error',
+      signal: AbortSignal.timeout(8000), redirect: 'error',
     });
     if (!response.ok) return null;
     const raw: unknown = await response.json();

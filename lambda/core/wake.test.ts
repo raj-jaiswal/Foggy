@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nextDemoDeadline } from '../../packages/types/demoDeadline.ts';
 import { departureFixture } from '../fixtures/departure.ts';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { watchResponse } from '../api/watches.ts';
+import { departurePlan } from '../api/watchActions.ts';
+import { MemoryWatchStore } from '../storage/watchStore.ts';
 import { calculateWake } from './wake.ts';
 
 const fixture = departureFixture(Date.parse('2026-12-18T06:00:00+05:30'));
@@ -62,4 +66,55 @@ test('next IST deadline rolls at 09:00 and keeps the default wake arithmetic', (
     assert.equal(plan.leaveBy,`${date}T08:11:00+05:30`);
     assert.equal(plan.wakeBy,`${date}T07:26:00+05:30`);
   }
+});
+
+const liveInput = {...inputs,routeId:'manual',routeSource:'manual',routeMinutes:26,
+  destLat:25.5941,destLng:85.1376} as const;
+const now = Date.parse('2026-12-18T06:00:00+05:30');
+const save = (store:MemoryWatchStore) => watchResponse({
+  routeKey:'POST /watches',headers:{'x-device-id':randomBytes(32).toString('base64url')},
+  body:JSON.stringify({...liveInput,requestId:randomUUID()}),
+},store,'live');
+
+test('live wake save uses the destination forecast hour and Open-Meteo provenance',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const calls:URL[]=[];
+  t.mock.method(globalThis,'fetch',async (url:string)=>{
+    calls.push(new URL(url));
+    return Response.json({timezone:'Asia/Kolkata',utc_offset_seconds:19800,hourly_units:{visibility:'m'},
+      hourly:{time:['2026-12-18T06:00','2026-12-18T08:00'],visibility:[6000,340]}});
+  });
+  const result=await save(new MemoryWatchStore());
+  assert.equal(result.statusCode,201);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].searchParams.get('latitude'),'25.5941');
+  assert.equal(calls[0].searchParams.get('longitude'),'85.1376');
+  const {watch}=JSON.parse(result.body);
+  const {plan}=watch;
+  assert.equal(watch.fixtureHistory,undefined);
+  assert.equal(plan.source,'open-meteo');
+  assert.equal(plan.dataMode,'live');
+  assert.equal(plan.visibilityAtDeparture.source,'open-meteo');
+  assert.equal(plan.visibilityAtDeparture.assumed,false);
+  assert.equal(plan.visibilityAtDeparture.validAt,'2026-12-18T08:00:00+05:30');
+  assert.equal(plan.visibilityAtDeparture.value,340);
+  assert.equal(plan.travelMinutes,39);
+  assert.equal(plan.wakeBy,'2026-12-18T07:21:00+05:30');
+});
+
+test('live forecast failure returns null without a fixture fallback',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+  const input={...liveInput,destLat:26};
+  assert.equal(await departurePlan(input,now,'live'),null);
+  assert.equal(fetch.mock.callCount(),1);
+});
+
+test('wake arithmetic distinguishes forecast fog from assumed fog',()=>{
+  const live=calculateWake(inputs,fixture,{
+    source:'open-meteo',dataMode:'live',fetchedAt:fixture.asOf,note:'Hourly visibility forecast.',
+  });
+  const demo=calculateWake(inputs,fixture);
+  assert.ok(live && demo);
+  assert.match(live.arithmetic[1],/min forecast fog/);
+  assert.match(demo.arithmetic[1],/min assumed fog/);
 });

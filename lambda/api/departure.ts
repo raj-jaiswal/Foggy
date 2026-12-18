@@ -1,4 +1,5 @@
 import type { ApiResult, DepartureInput, DeparturePreview } from '../../packages/types/index.ts';
+import { mapplsMinutes, routeUnavailable as mapplsUnavailable } from '../adapters/mappls.ts';
 import { coordinates, osrmMinutes, routeUnavailable } from '../adapters/osrm.ts';
 import { previewDeparture } from '../core/departure.ts';
 
@@ -19,13 +20,14 @@ export async function departureResponse(query: Record<string, string> = {},
       parkAndWalkMinutes: minutes(query.parkAndWalkMinutes ?? '0'),
     };
     let routeMinutes = minutes(query.routeMinutes);
-    if (routeSource === 'osrm') {
+    if (routeSource === 'osrm' || routeSource === 'mappls') {
+      const isMappls = routeSource === 'mappls';
       const pair = coordinates(query);
       if (!pair) return {ok:false,error:{code:'INVALID_DEPARTURE',retryable:false,
-        message:'Supply valid originLat, originLng, destLat and destLng coordinates for OSRM.'}};
-      const estimate = await osrmMinutes(pair);
+        message:`Supply valid originLat, originLng, destLat and destLng coordinates for ${isMappls ? 'Mappls' : 'OSRM'}.`}};
+      const estimate = await (isMappls ? mapplsMinutes : osrmMinutes)(pair);
       if (estimate === null) return {ok:false,error:{
-        code:'ROUTE_UNAVAILABLE',message:routeUnavailable,retryable:true,
+        code:'ROUTE_UNAVAILABLE',message:isMappls ? mapplsUnavailable : routeUnavailable,retryable:true,
       }};
       routeMinutes = estimate;
     }

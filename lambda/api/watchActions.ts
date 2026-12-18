@@ -1,22 +1,42 @@
 import type { ConnectionWatch, DepartureWatchInput, SavedWatch, WatchResponse } from '../../packages/types/index.ts';
 import type { WatchStore } from '../storage/watchStore.ts';
 import { coordinates, osrmMinutes } from '../adapters/osrm.ts';
+import { liveForecast } from '../adapters/openMeteo.ts';
 import { calculateWake } from '../core/wake.ts';
 import { departureFixture } from '../fixtures/departure.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
 import { liveConnection } from './liveConnection.ts';
 
-export async function departurePlan(inputs:DepartureWatchInput, ms:number) {
-  const forecast = departureFixture(ms);
+export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:'fixtures'|'live') {
+  let routeSeconds:number|undefined;
   if (inputs.routeSource) {
     if (inputs.routeId !== inputs.routeSource) return null;
     const pair = inputs.routeSource === 'osrm' ? coordinates(inputs) : null;
     const minutes = inputs.routeSource === 'manual' ? inputs.routeMinutes : pair && await osrmMinutes(pair);
     if (!minutes || !Number.isSafeInteger(minutes) || minutes <= 0) return null;
-    forecast.routeId = inputs.routeId;
-    forecast.freeFlowSeconds = minutes * 60;
+    routeSeconds = minutes * 60;
   }
-  return calculateWake(inputs,forecast);
+  if (mode === 'fixtures') {
+    const forecast = departureFixture(ms);
+    if (routeSeconds !== undefined) {
+      forecast.routeId = inputs.routeId;
+      forecast.freeFlowSeconds = routeSeconds;
+    }
+    return calculateWake(inputs,forecast);
+  }
+  if (!inputs.routeSource || !routeSeconds) return null;
+  const {destLat:lat,destLng:lng} = inputs;
+  if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat)>90 ||
+      typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng)>180) return null;
+  const curve = await liveForecast({lat,lng,label:'Destination'});
+  if (!curve) return null;
+  return calculateWake(inputs,{
+    routeId:inputs.routeId, freeFlowSeconds:routeSeconds, asOf:new Date(ms).toISOString(),
+    hours:curve.points.map(({t,meters})=>({validAt:t,meters})),
+  },{
+    source:'open-meteo', dataMode:'live', fetchedAt:curve.reading.fetchedAt,
+    note:'Open-Meteo hourly visibility forecast at the destination in metres.',
+  });
 }
 
 function failure(status:number,code:string,message:string,retryAfterSeconds?:number) {
@@ -83,7 +103,7 @@ export async function watchAction(store:WatchStore,partition:string,watch:SavedW
   if (watch.kind === 'connection') {
     updated = await refreshConnection(watch,switching ? train : watch.inputs.train2Id,at,switching);
   } else {
-    const plan = await departurePlan(watch.inputs,now);
+    const plan = await departurePlan(watch.inputs,now,mode);
     if (!plan) updated = 'No supported route or forecast for the saved deadline.';
     else {
       updated = {...watch,plan};

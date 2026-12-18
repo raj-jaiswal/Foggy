@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import {
-  type App, RemovalPolicy, Stack, aws_apigatewayv2 as gateway,
+  type App, Duration, RemovalPolicy, Stack, aws_apigatewayv2 as gateway,
   aws_cloudfront as cdn, aws_dynamodb as db, aws_s3 as s3,
-  aws_lambda as lambda,
+  aws_lambda as lambda, aws_iam as iam,
 } from 'aws-cdk-lib';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
@@ -25,11 +25,36 @@ export class FoggyStack extends Stack {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       removalPolicy: RemovalPolicy.DESTROY,
     });
+    const images = new s3.Bucket(this, 'ShareImages', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      removalPolicy: RemovalPolicy.DESTROY,
+      lifecycleRules: [{prefix:'share/',expiration:Duration.days(7)}],
+    });
+    const rewrite = new cdn.Function(this, 'SharePath', {
+      code:cdn.FunctionCode.fromInline(`function handler(event) {
+        var request = event.request;
+        if (request.uri === '/s/') request.uri = '/s/index.html';
+        else if (/^[/]share-images[/][a-f0-9]{64}[.]png$/.test(request.uri)) {
+          request.uri = request.uri.replace('/share-images/', '/share/');
+        } else return {statusCode:404};
+        return request;
+      }`),
+    });
+    const viewer = [{eventType:cdn.FunctionEventType.VIEWER_REQUEST, function:rewrite}];
+    const site = S3BucketOrigin.withOriginAccessControl(bucket);
     const distribution = new cdn.Distribution(this, 'Distribution', {
       defaultRootObject: 'index.html',
       defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(bucket),
+        origin: site,
         viewerProtocolPolicy: cdn.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      },
+      additionalBehaviors:{
+        '/s/': {origin:site,viewerProtocolPolicy:cdn.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,functionAssociations:viewer},
+        '/share-images/*': {
+          origin:S3BucketOrigin.withOriginAccessControl(images),
+          viewerProtocolPolicy:cdn.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy:cdn.CachePolicy.CACHING_DISABLED, functionAssociations:viewer,
+        },
       },
       errorResponses: [403, 404].map(httpStatus => ({
         httpStatus, responseHttpStatus: 404, responsePagePath: '/404.html',
@@ -47,10 +72,16 @@ export class FoggyStack extends Stack {
       entry: fileURLToPath(new URL('../../lambda/api/index.ts', import.meta.url)),
       runtime: lambda.Runtime.NODEJS_22_X,
       bundling: { format: OutputFormat.ESM },
-      environment: { DATA_MODE: 'fixtures', TABLE_NAME: table.tableName },
+      environment: { DATA_MODE: 'fixtures', TABLE_NAME: table.tableName,
+        SHARE_BUCKET:images.bucketName, SHARE_ORIGIN:`https://${distribution.distributionDomainName}` },
     });
-    table.grant(router, 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:DeleteItem');
+    table.grant(router, 'dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem');
+    router.addToRolePolicy(new iam.PolicyStatement({
+      actions:['s3:PutObject'], resources:[images.arnForObjects('share/*')],
+    }));
     const integration = new HttpLambdaIntegration('Health', router);
+    api.addRoutes({path:'/share',methods:[gateway.HttpMethod.GET,gateway.HttpMethod.POST],integration});
+    api.addRoutes({path:'/share/card',methods:[gateway.HttpMethod.POST],integration});
     api.addRoutes({
       path: '/settings',
       methods: [gateway.HttpMethod.GET, gateway.HttpMethod.PUT, gateway.HttpMethod.DELETE],

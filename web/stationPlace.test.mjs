@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+delete process.env.OPENAQ_API_KEY;
 import { stationPlace } from './src/lib/fixtures.ts';
 import { fetchStations } from './src/lib/api.ts';
 import { route } from '../lambda/api/index.ts';

@@ -40,17 +40,17 @@ test('simulated well-formed response with empty routes abstains',async t=>{
   await abstains(t,async()=>Response.json({...recording.body,routes:[]}));
 });
 
-test('simulated stalled fetch aborts via the real two-second signal',async t=>{
+test('simulated stalled fetch aborts via the real eight-second signal',async t=>{
   const start = performance.now();
   // AbortSignal.timeout uses an unreferenced timer. Keep this test alive until it fires.
-  const guard = setTimeout(()=>assert.fail('OSRM did not abort'),5000);
+  const guard = setTimeout(()=>assert.fail('OSRM did not abort'),12000);
   try {
     await abstains(t,(_url,init)=>new Promise((_resolve,reject)=>{
       const signal = init.signal;
       assert.ok(signal instanceof AbortSignal);
       signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
     }));
-    assert.ok(performance.now()-start >= 1950);
+    assert.ok(performance.now()-start >= 7950);
   } finally { clearTimeout(guard); }
 });
 

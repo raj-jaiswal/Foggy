@@ -1,3 +1,6 @@
+import { PLACE_OPTIONS } from '../../../packages/types/places';
+export { PLACE_OPTIONS };
+
 import type { FogBand, Reading, SourceName, Verdict, VisibilityPoint } from '@foggy/types';
 
 export type TodayScreenState = 'ready' | 'loading' | 'empty' | 'stale' | 'partial' | 'error';
@@ -66,18 +69,6 @@ export interface TodayFixture {
     actionLabel?: string;
   };
 }
-
-export const PLACE_OPTIONS = [
-  { lat: 25.5941, lng: 85.1376, label: 'Patna', cpcbCity: 'Patna' },
-  { lat: 25.7, lng: 85.2, label: 'Patna fog demo (synthetic)', cpcbCity: 'Patna' },
-  { lat: 28.6139, lng: 77.209, label: 'New Delhi', cpcbCity: 'Delhi' },
-  { lat: 25.3176, lng: 82.9739, label: 'Varanasi', cpcbCity: 'Varanasi' },
-  { lat: 26.8467, lng: 80.9462, label: 'Lucknow', cpcbCity: 'Lucknow' },
-  { lat: 29.3803, lng: 79.4636, label: 'Nainital', cpcbCity: 'Nainital' },
-  { lat: 30.4599, lng: 78.0664, label: 'Mussoorie', cpcbCity: 'Mussoorie' },
-  { lat: 27.3389, lng: 88.6065, label: 'Gangtok', cpcbCity: 'Gangtok' },
-  { lat: 25.5788, lng: 91.8933, label: 'Shillong', cpcbCity: 'Shillong' },
-] as const;
 
 export function stationPlace(raw: string | null) {
   const name = raw?.trim() || 'Patna';

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+delete process.env.OPENAQ_API_KEY;
 import { createCpcb,groupStations } from './cpcb.ts';
 import capture from '../fixtures/cpcb.json' with {type:'json'};
 import { MemoryWatchStore } from '../storage/watchStore.ts';

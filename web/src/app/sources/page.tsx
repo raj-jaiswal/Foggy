@@ -3,9 +3,18 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/Skeleton';
-import { fetchAirWindow, fetchConnectionPreview, fetchDeparturePreview, fetchFogCurve } from '@/lib/api';
+import { FrostCard } from '@/components/winter/FrostCard';
+import { PixelLantern } from '@/components/winter/PixelDoodles';
+import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
+import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
+import {
+  fetchAirWindow,
+  fetchConnectionPreview,
+  fetchDeparturePreview,
+  fetchFogCurve,
+} from '@/lib/api';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
-import { PLACE_OPTIONS } from '@/lib/fixtures';
+import { parsePlace } from '@/lib/place';
 import { formatIstDateTime } from '@/lib/forecastText';
 
 type Source = { name: string; mode?: string; source?: string; fetched?: string | null };
@@ -16,8 +25,7 @@ export default function SourcesPage() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const label = new URLSearchParams(window.location.search).get('place');
-    const place = PLACE_OPTIONS.find(p => p.label === label) ?? PLACE_OPTIONS[0];
+    const place = parsePlace(window.location.search);
     Promise.all([
       fetchFogCurve(place.lat, place.lng, signal),
       fetchAirWindow(place.lat, place.lng, undefined, signal),
@@ -26,39 +34,75 @@ export default function SourcesPage() {
     ]).then(([weather, air, rail, route]) => {
       if (signal.aborted) return;
       setRows([
-        { name: 'Open-Meteo weather', ...(weather.ok && {
-          mode: weather.dataMode, source: weather.reading?.source, fetched: weather.reading?.fetchedAt,
-        }) },
-        { name: 'Open-Meteo Air Quality', ...(air.ok && {
-          mode: air.dataMode, source: air.source, fetched: air.fetchedAt,
-        }) },
-        { name: 'Rail connection', ...(rail.ok && { mode: rail.dataMode, source: rail.source }) },
-        { name: 'Departure route', ...(route.ok && { mode: route.dataMode, source: route.routeSource }) },
+        {
+          name: 'Open-Meteo weather',
+          ...(weather.ok && {
+            mode: weather.dataMode,
+            source: weather.reading?.source,
+            fetched: weather.reading?.fetchedAt,
+          }),
+        },
+        {
+          name: 'Open-Meteo Air Quality',
+          ...(air.ok && {
+            mode: air.dataMode,
+            source: air.source,
+            fetched: air.fetchedAt,
+          }),
+        },
+        {
+          name: 'Rail connection',
+          ...(rail.ok && { mode: rail.dataMode, source: rail.source }),
+        },
+        {
+          name: 'Departure route',
+          ...(route.ok && { mode: route.dataMode, source: route.routeSource }),
+        },
       ]);
     });
     return () => controller.abort();
   }, []);
 
   return (
-    <main className="space-y-6 py-4">
-      <Link href="/" className="type-small inline-flex min-h-11 items-center underline underline-offset-4">Back to Today</Link>
-      <h1 className="type-h1">Sources and provenance</h1>
-      <p className="type-body">Weather and air values are model forecasts. A fixture is a recorded or synthetic example.</p>
-      {!rows ? <Skeleton /> : (
-        <ul className="divide-y divide-line border-y border-line">
-          {rows.map(row => (
-            <li key={row.name} className="space-y-2 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="type-h3">{row.name}</h2>
-                <span className="type-label rounded-full bg-frost-tint px-3 py-1">{row.mode ?? 'unavailable'}</span>
-              </div>
-              <p className="type-small">Source: {row.source ?? 'unavailable'}</p>
-              <p className="type-data-small">Last fetch: {formatIstDateTime(row.fetched ?? null)}</p>
-              <p className="type-small text-muted">Calls: not tracked yet</p>
-            </li>
-          ))}
-        </ul>
-      )}
+    <main className="w-full">
+      <WinterHeroShell variant="compact" className="space-y-4">
+        <Link href="/" className={btnSecondaryClass}>
+          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <span>Back to Today</span>
+        </Link>
+        <div className="flex items-start justify-between gap-6">
+          <div className="space-y-1.5">
+            <h1 className="type-h1">Where Foggy gets its data</h1>
+            <p className="type-body max-w-2xl text-ink/85">
+              Weather and air numbers come from forecast models; demo mode uses recorded or synthetic examples.
+            </p>
+          </div>
+          <PixelLantern className="hidden h-12 w-12 shrink-0 sm:block" />
+        </div>
+      </WinterHeroShell>
+
+      <div className={`${pageContainerClass} py-10`}>
+        {!rows ? (
+          <Skeleton />
+        ) : (
+          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {rows.map((row) => (
+              <li key={row.name}>
+                <FrostCard className="space-y-2.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="type-h3">{row.name}</h2>
+                    <span className="type-small font-medium text-accent">
+                      {row.mode === 'live' ? 'Live' : row.mode === 'fixtures' ? 'Demo fixture' : 'Unavailable'}
+                    </span>
+                  </div>
+                  <p className="type-small text-text">Provider: {row.source ?? 'Unavailable'}</p>
+                  <p className="type-small text-muted">Last updated: {formatIstDateTime(row.fetched ?? null)}</p>
+                </FrostCard>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </main>
   );
 }

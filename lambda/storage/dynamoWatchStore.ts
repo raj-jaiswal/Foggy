@@ -26,10 +26,14 @@ function decode(item: Item, partition: string) {
     if ('kind' in watch.inputs || !valid || watch.verdict.id !== watch.id ||
         watch.verdict.kind !== 'connection') throw Error('Invalid connection record');
   } else if (watch.kind === 'departure') {
-    if (watch.inputs.kind !== 'departure' || watch.plan?.source !== 'synthetic fixture' ||
-        watch.plan.dataMode !== 'fixtures' || watch.plan.routeSource !== (watch.inputs.routeSource ?? 'fixture') ||
+    const {plan} = watch;
+    const valid = (plan?.source === 'synthetic fixture' && plan.dataMode === 'fixtures' &&
+      plan.visibilityAtDeparture?.source === 'fixture') ||
+      (plan?.source === 'open-meteo' && plan.dataMode === 'live' && plan.routeSource !== 'fixture' &&
+        plan.visibilityAtDeparture?.source === 'open-meteo');
+    if (watch.inputs.kind !== 'departure' || !valid ||
+        watch.plan.routeSource !== (watch.inputs.routeSource ?? 'fixture') ||
         !['manual','osrm','fixture'].includes(watch.plan.routeSource) ||
-        watch.plan.visibilityAtDeparture?.source !== 'fixture' ||
         !Number.isFinite(Date.parse(watch.plan.leaveBy)) || !Number.isFinite(Date.parse(watch.plan.wakeBy))) {
       throw Error('Invalid departure record');
     }

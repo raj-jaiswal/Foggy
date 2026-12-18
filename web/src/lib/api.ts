@@ -61,12 +61,16 @@ async function fetchApiJson<T>(
   }
 }
 
-export async function fetchStations(city: string, id: string | undefined, signal: AbortSignal): Promise<ApiResult<StationData>> {
+export async function fetchStations(city: string, id: string | undefined, signal: AbortSignal, lat?: string | null, lng?: string | null): Promise<ApiResult<StationData>> {
   const base = getApiBase();
   if (!base) return { ok: false, error: {
     code: 'API_NOT_CONFIGURED', message: 'API base URL is not configured.', retryable: false,
   } };
   const query = new URLSearchParams({city});
+  if (lat && lng) {
+    query.set('lat',lat);
+    query.set('lng',lng);
+  }
   if (id !== undefined) query.set('id', id);
   return fetchApiJson<StationData>(`${base}/air/stations?${query}`, 'STATIONS_UNAVAILABLE', signal);
 }

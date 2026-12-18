@@ -10,8 +10,16 @@ interface WakeForecast {
   hours: {validAt: string; meters: number | null}[];
 }
 
-/** Calculate a first wake plan from synthetic route seconds and matching IST forecast hours. */
-export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast): FixtureWakePlan | null {
+type Provenance = (
+  | {source:'synthetic fixture'; dataMode:'fixtures'}
+  | {source:'open-meteo'; dataMode:'live'; fetchedAt:string}
+) & {note:string};
+
+/** Calculate a first wake plan from route seconds and matching IST forecast hours. */
+export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast,
+  provenance: Provenance = {
+    source:'synthetic fixture', dataMode:'fixtures', note:'Synthetic hourly visibility in metres.',
+  }): FixtureWakePlan | null {
   const { deadline, mode, bufferMinutes = 10, parkAndWalkMinutes = 5, prepMinutes = 45 } = input;
   const { freeFlowSeconds, hours, asOf } = forecast;
   if (input.routeId !== forecast.routeId || !Object.hasOwn(factors,mode) ||
@@ -37,13 +45,15 @@ export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast
     best = {
       ...timing, mode, freeFlowSeconds, baseMinutes, travelMinutes, modeMultiplier,
       ...(input.routeSource ? {estimateMinutes:freeFlowSeconds/60} : {}),
-      fogMultiplier:fog.multiplier, fogBand:fog.band, source:'synthetic fixture',
-      computedAt:asOf, dataMode:'fixtures', previousWakeBy:null, deltaMinutes:null,
-      visibilityAtDeparture:{value:meters, validAt, fetchedAt:asOf, source:'fixture',
-        assumed:true, stale:false, note:'Synthetic hourly visibility in metres.'},
+      fogMultiplier:fog.multiplier, fogBand:fog.band, source:provenance.source,
+      computedAt:asOf, dataMode:provenance.dataMode, previousWakeBy:null, deltaMinutes:null,
+      visibilityAtDeparture:{value:meters, validAt,
+        fetchedAt:provenance.dataMode === 'live' ? provenance.fetchedAt : asOf,
+        source:provenance.dataMode === 'live' ? 'open-meteo' : 'fixture',
+        assumed:provenance.dataMode === 'fixtures', stale:false, note:provenance.note},
       arithmetic:[
         `${freeFlowSeconds} s / 60 x ${modeMultiplier} rounded = ${baseMinutes} min base`,
-        `${baseMinutes} x ${fog.multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min assumed fog)`,
+        `${baseMinutes} x ${fog.multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min ${provenance.dataMode === 'live' ? 'forecast' : 'assumed'} fog)`,
         `${timing.deadline} - ${travelMinutes} travel - ${parkAndWalkMinutes} park/walk - ${bufferMinutes} buffer = ${timing.leaveBy}`,
         timing.arithmetic[1],
       ],

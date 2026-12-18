@@ -1,5 +1,5 @@
 import type {
-  ClearWatchesResponse,
+  ShareCreated, ShareImage, ClearWatchesResponse,
   SettingsResponse,
   ConnectionEvaluationRequest,
   CreateWatchRequest,
@@ -47,7 +47,7 @@ export function describeWatchError(
   return fallback;
 }
 
-export async function fetchWatchJson<T extends WatchResponse | WatchListResponse | SettingsResponse | ClearWatchesResponse>(
+export async function fetchWatchJson<T extends ShareCreated | ShareImage | WatchResponse | WatchListResponse | SettingsResponse | ClearWatchesResponse>(
   path: string,
   init: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: string; signal?: AbortSignal },
 ): Promise<WatchCallOutcome<T>> {

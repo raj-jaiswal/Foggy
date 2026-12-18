@@ -3,15 +3,25 @@
 import type { ClearWatchesResponse, DeviceSettings, SettingsResponse } from '@foggy/types';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { FrostCard } from '@/components/winter/FrostCard';
+import { PixelFogMascot } from '@/components/winter/PixelDoodles';
+import {
+  btnDangerClass,
+  btnPrimaryClass,
+  btnSecondaryClass,
+  winterInputClass,
+} from '@/components/winter/PlayfulControls';
+import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { fetchWatchJson } from '@/lib/watchApi';
 
-const field = 'type-data block mt-2 min-w-0 w-full min-h-12 rounded-sm border border-line bg-surface px-3 focus:outline-accent';
-const button = 'min-h-12 rounded-sm px-5 font-semibold disabled:opacity-50 focus-visible:outline-accent';
 const watches = (n: number) => `${n} saved ${n === 1 ? 'watch' : 'watches'}`;
 
 function draft(settings: DeviceSettings) {
-  return { ...settings, alertThresholdMeters: String(settings.alertThresholdMeters),
-    defaultPrepMinutes: String(settings.defaultPrepMinutes) };
+  return {
+    ...settings,
+    alertThresholdMeters: String(settings.alertThresholdMeters),
+    defaultPrepMinutes: String(settings.defaultPrepMinutes),
+  };
 }
 
 export default function SettingsPage() {
@@ -37,10 +47,11 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal })
-      .then(({ response }) => {
+    fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(
+      ({ response }) => {
         if (!controller.signal.aborted) apply(response, '');
-      });
+      },
+    );
     return () => controller.abort();
   }, [apply]);
 
@@ -61,19 +72,25 @@ export default function SettingsPage() {
     setBusy(true);
     setMessage('');
     setClearMessage('');
-    const settings: DeviceSettings = { ...values, alertThresholdMeters: threshold, defaultPrepMinutes: prep };
+    const settings: DeviceSettings = {
+      ...values,
+      alertThresholdMeters: threshold,
+      defaultPrepMinutes: prep,
+    };
     const { response } = await fetchWatchJson<SettingsResponse>('/settings', {
-      method, body: method === 'PUT' ? JSON.stringify(settings) : undefined,
+      method,
+      body: method === 'PUT' ? JSON.stringify(settings) : undefined,
     });
-    apply(response, method === 'PUT' ? 'Settings saved.' : 'Settings reset to defaults.');
+    apply(response, method === 'PUT' ? 'Your preferences are saved.' : 'Settings reset to defaults.');
   }
 
   async function clear() {
     if (busy || !confirming) return;
     setBusy(true);
     setMessage('');
-    const { response } = await fetchWatchJson<ClearWatchesResponse>(`/watches?expectedCount=${count}`,
-      { method: 'DELETE' });
+    const { response } = await fetchWatchJson<ClearWatchesResponse>(`/watches?expectedCount=${count}`, {
+      method: 'DELETE',
+    });
     setConfirming(false);
     if (response.ok) {
       setCount(0);
@@ -87,79 +104,172 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl pb-10">
-      <Link href="/" className="type-small inline-flex min-h-12 items-center underline underline-offset-4">Back to Today</Link>
-      <header className="space-y-2 border-b border-line pb-5">
-        <p className="type-label text-accent">This device</p>
-        <h1 className="type-h1">Settings</h1>
-        <p className="type-body">Foggy sends no alerts, no email and no push in this demo. These settings are stored only.</p>
-        {memory && <p className="type-small text-muted">Local memory clears when the API restarts.</p>}
-      </header>
-      {!values && busy && <p className="py-4">Loading settings...</p>}
-      {values && (
-        <form noValidate onSubmit={event => { event.preventDefault(); update('PUT'); }}
-          onChange={() => { setMessage(''); setClearMessage(''); }}>
-          <fieldset disabled={busy || confirming} className="min-w-0 divide-y divide-line">
-            <label className="type-h3 block py-4">
-              Alert threshold <span className="type-small">(metres)</span>
-              <input className={field} type="number" inputMode="numeric" min={100} max={5000} step={1}
-                value={values.alertThresholdMeters}
-                onChange={e => setValues({ ...values, alertThresholdMeters: e.target.value })} />
-              <span className="type-small">100 to 5,000 metres</span>
-            </label>
-            <div className="py-4">
-              <fieldset className="min-w-0">
-                <legend className="type-h3">Quiet hours <span className="type-small">(IST)</span></legend>
-                <div className="mt-2 grid grid-cols-2 gap-3">
-                  <label className="type-small min-w-0">Start
-                    <input type="time" className={field} value={values.quietHoursStart}
-                      onChange={e => setValues({ ...values, quietHoursStart: e.target.value })} />
-                  </label>
-                  <label className="type-small min-w-0">End
-                    <input type="time" className={field} value={values.quietHoursEnd}
-                      onChange={e => setValues({ ...values, quietHoursEnd: e.target.value })} />
-                  </label>
-                </div>
-              </fieldset>
-            </div>
-            <label className="type-h3 block py-4">Default prep minutes
-              <input className={field} type="number" inputMode="numeric" min={0} max={180} step={1}
-                value={values.defaultPrepMinutes}
-                onChange={e => setValues({ ...values, defaultPrepMinutes: e.target.value })} />
-              <span className="type-small">0 to 180 minutes</span>
-            </label>
-            <div className="flex gap-3 pt-4">
-              <button type="submit" className={`${button} grow bg-accent text-white`}>Save</button>
-              <button type="button" className={`${button} border border-muted`} onClick={() => update('DELETE')}>Reset</button>
-            </div>
-          </fieldset>
-        </form>
-      )}
-      <p role="status" className="type-small mt-2">{message}</p>
-      {values && (
-        <section aria-label="Saved watches" className="mt-6 space-y-3 border-t border-line pt-5">
-          <h2 className="type-h2">Saved watches</h2>
-          {confirming ? (
-            <>
-              <p>Remove {watches(count)} from this device? This cannot be undone. Your settings will stay.</p>
-              <div className="flex gap-3">
-                <button type="button" disabled={busy} className={`${button} bg-blocked text-white`} onClick={clear}>
-                  Remove {count}
-                </button>
-                <button type="button" disabled={busy} className={button} onClick={() => setConfirming(false)}>Cancel</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="type-small">{watches(count)} on this device.</p>
-              <button type="button" disabled={busy || !count}
-                className={`${button} border border-blocked text-blocked`}
-                onClick={() => { setConfirming(true); setClearMessage(''); }}>Clear saved watches</button>
-            </>
-          )}
-          <p role="status" className="type-small">{clearMessage}</p>
-        </section>
-      )}
+    <main className="w-full">
+      <WinterHeroShell variant="compact" className="space-y-4">
+        <Link href="/" className={btnSecondaryClass}>
+          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <span>Back to Today</span>
+        </Link>
+        <div className="flex items-start justify-between gap-6">
+          <div className="space-y-2">
+            <h1 className="type-h1">Your preferences</h1>
+            <p className="type-body max-w-2xl text-ink/85">
+              Foggy saves these preferences on this device only — no emails or push notifications are sent in this demo.
+            </p>
+            {memory && (
+              <p className="type-small text-muted">
+                Temporary memory is active, so saved watches clear if the local server restarts.
+              </p>
+            )}
+          </div>
+          <PixelFogMascot className="hidden h-12 w-12 shrink-0 sm:block" />
+        </div>
+      </WinterHeroShell>
+
+      <div className={`${pageContainerClass} py-10`}>
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            {!values && busy && (
+              <FrostCard>
+                <p className="type-body text-muted">Loading your settings…</p>
+              </FrostCard>
+            )}
+
+            {values && (
+              <FrostCard>
+                <form
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    update('PUT');
+                  }}
+                  onChange={() => {
+                    setMessage('');
+                    setClearMessage('');
+                  }}
+                >
+                  <fieldset disabled={busy || confirming} className="min-w-0 divide-y divide-line">
+                    <label className="type-h3 block space-y-1.5 pb-5">
+                      <span>
+                        Fog visibility threshold <span className="type-small text-muted">(metres)</span>
+                      </span>
+                      <input
+                        className={winterInputClass}
+                        type="number"
+                        inputMode="numeric"
+                        min={100}
+                        max={5000}
+                        step={1}
+                        value={values.alertThresholdMeters}
+                        onChange={(e) => setValues({ ...values, alertThresholdMeters: e.target.value })}
+                      />
+                      <span className="type-small block text-muted">Between 100 and 5,000 metres</span>
+                    </label>
+
+                    <div className="py-5">
+                      <fieldset className="min-w-0 border-0 p-0">
+                        <legend className="type-h3">
+                          Quiet hours <span className="type-small text-muted">(IST)</span>
+                        </legend>
+                        <div className="mt-3 grid grid-cols-2 gap-4">
+                          <label className="type-small min-w-0 space-y-1.5">
+                            <span className="type-label block">Start</span>
+                            <input
+                              type="time"
+                              className={winterInputClass}
+                              value={values.quietHoursStart}
+                              onChange={(e) => setValues({ ...values, quietHoursStart: e.target.value })}
+                            />
+                          </label>
+                          <label className="type-small min-w-0 space-y-1.5">
+                            <span className="type-label block">End</span>
+                            <input
+                              type="time"
+                              className={winterInputClass}
+                              value={values.quietHoursEnd}
+                              onChange={(e) => setValues({ ...values, quietHoursEnd: e.target.value })}
+                            />
+                          </label>
+                        </div>
+                      </fieldset>
+                    </div>
+
+                    <label className="type-h3 block space-y-1.5 py-5">
+                      <span>Default morning prep time (minutes)</span>
+                      <input
+                        className={winterInputClass}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={180}
+                        step={1}
+                        value={values.defaultPrepMinutes}
+                        onChange={(e) => setValues({ ...values, defaultPrepMinutes: e.target.value })}
+                      />
+                      <span className="type-small block text-muted">Between 0 and 180 minutes</span>
+                    </label>
+
+                    <div className="flex flex-wrap gap-3 pt-5">
+                      <button type="submit" className={`${btnPrimaryClass} grow`}>Save changes</button>
+                      <button type="button" className={btnSecondaryClass} onClick={() => update('DELETE')}>
+                        Reset defaults
+                      </button>
+                    </div>
+                  </fieldset>
+                </form>
+              </FrostCard>
+            )}
+
+            {message && <p role="status" className="type-small font-medium text-ink">{message}</p>}
+          </div>
+
+          <div className="lg:col-span-5">
+            {values && (
+              <FrostCard tone={confirming ? 'blocked' : 'ice'} className="space-y-4">
+                <section aria-label="Saved watches" className="space-y-3">
+                  <h2 className="type-h2">Saved watches</h2>
+                  {confirming ? (
+                    <>
+                      <p className="type-body">
+                        Remove {watches(count)} from this device? This can&apos;t be undone, though your settings will stay.
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        <button type="button" disabled={busy} className={btnDangerClass} onClick={clear}>
+                          Remove {count}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={btnSecondaryClass}
+                          onClick={() => setConfirming(false)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="type-small text-muted">You currently have {watches(count)} on this device.</p>
+                      <button
+                        type="button"
+                        disabled={busy || !count}
+                        className={btnDangerClass}
+                        onClick={() => {
+                          setConfirming(true);
+                          setClearMessage('');
+                        }}
+                      >
+                        Clear saved watches
+                      </button>
+                    </>
+                  )}
+                  {clearMessage && <p role="status" className="type-small">{clearMessage}</p>}
+                </section>
+              </FrostCard>
+            )}
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

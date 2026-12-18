@@ -1,8 +1,9 @@
 'use client';
 
 import type { AirWindowPreview, DeparturePreview } from '@foggy/types';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { SnowHoverCard } from '@/components/winter/FrostCard';
+import { PixelAirBreeze, PixelMug, PixelTrain } from '@/components/winter/PixelDoodles';
 import {
   type ConnectionPreviewPayload,
   fetchAirWindow,
@@ -43,31 +44,18 @@ function formatAirRange(startIso: string, endIso: string): string {
   return `${formatIstHour(startIso)} – ${formatIstHour(endIso)} IST`;
 }
 
-/** Render the three linked Watch previews rows (Departure, Connection, Air Window). */
+/** Render the three friendly snow-hover Watch preview cards and Air Stations card. */
 export function WatchPreviewsRail({
   apiBase,
   dataMode,
   place,
 }: WatchPreviewsRailProps) {
-  const [dep, setDep] = useState<RowState<DeparturePreview>>({
-    loading: false,
-    error: false,
-    data: null,
-  });
-  const [conn, setConn] = useState<RowState<ConnectionPreviewPayload>>({
-    loading: false,
-    error: false,
-    data: null,
-  });
-  const [air, setAir] = useState<RowState<AirWindowPreview>>({
-    loading: false,
-    error: false,
-    data: null,
-  });
+  const [dep, setDep] = useState<RowState<DeparturePreview>>({ loading: false, error: false, data: null });
+  const [conn, setConn] = useState<RowState<ConnectionPreviewPayload>>({ loading: false, error: false, data: null });
+  const [air, setAir] = useState<RowState<AirWindowPreview>>({ loading: false, error: false, data: null });
 
   const dcSeqRef = useRef(0);
   const airSeqRef = useRef(0);
-
   const isFixtureMode = Boolean(apiBase) && dataMode === 'fixtures';
 
   useEffect(() => {
@@ -120,133 +108,124 @@ export function WatchPreviewsRail({
   const bestAir = air.data?.windows[0] ?? null;
 
   return (
-    <section aria-label="Watch previews" className="space-y-3 lg:col-span-5">
+    <section aria-label="Watch previews" className="flex flex-col gap-4 lg:col-span-5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="type-label">Watch previews</h2>
-        <span className="type-data-small">
-          {isFixtureMode ? 'Demo & synthetic' : dataMode === 'live' ? 'Live mode' : 'Preview links'}
+        <h2 className="type-h3">Quick previews</h2>
+        <span className="type-small text-muted">
+          {isFixtureMode ? 'Sample scenarios' : dataMode === 'live' ? 'Live mode' : 'Explore tools'}
         </span>
       </div>
 
-      <div className="border-t border-line">
-        <Link
-          href="/departure/"
-          className="relative flex min-h-16 items-center justify-between gap-4 border-b border-line py-3 pl-4 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute top-2 bottom-2 left-0 w-1 rounded-[var(--radius-sm)] ${
-              dep.data ? 'bg-safe' : 'bg-muted'
-            }`}
-          />
-          <div className="min-w-0">
-            <p className="type-label">Departure</p>
-            <p className="type-h3 truncate">
-              {isFixtureMode
-                ? dep.loading
-                  ? 'Loading departure preview…'
-                  : dep.error
-                    ? 'Departure preview unavailable.'
-                    : dep.data
-                      ? `Wake ${formatIstHour(dep.data.wakeBy)} · Leave ${formatIstHour(dep.data.leaveBy)}`
-                      : 'Enter a route estimate'
-                : 'Enter a route estimate'}
-            </p>
-            <p className="type-small truncate text-muted">
-              {isFixtureMode && dep.data
-                ? `${formatIstDate(dep.data.wakeBy)} · Demo inputs · not your plan.`
-                : 'Calculate leave and wake times from your route'}
-            </p>
+      <div className="flex flex-1 flex-col justify-between gap-4">
+        <SnowHoverCard href="/departure/">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="shrink-0 rounded-xl border border-ember/30 bg-ember-tint p-2">
+                <PixelMug className="h-8 w-8" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="type-label text-ember-ink">Morning departure</p>
+                <p className="type-h3 truncate">
+                  {isFixtureMode
+                    ? dep.loading
+                      ? 'Loading morning plan…'
+                      : dep.error
+                        ? 'Departure preview unavailable'
+                        : dep.data
+                          ? `Wake ${formatIstHour(dep.data.wakeBy)} · Leave ${formatIstHour(dep.data.leaveBy)}`
+                          : 'Plan your wake and leave times'
+                    : 'Plan your wake and leave times'}
+                </p>
+                <p className="type-small truncate text-muted">
+                  {isFixtureMode && dep.data
+                    ? `Sample plan for ${formatIstDate(dep.data.wakeBy)}`
+                    : 'Work back from your arrival deadline'}
+                </p>
+              </div>
+            </div>
+            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
+              arrow_forward
+            </span>
           </div>
-          <span className="type-data shrink-0 text-ink">
-            {isFixtureMode && dep.data ? formatIstHour(dep.data.wakeBy) : 'Open'}
-          </span>
-        </Link>
+        </SnowHoverCard>
 
-        <Link
-          href="/connection/"
-          className="relative flex min-h-16 items-center justify-between gap-4 border-b border-line py-3 pl-4 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute top-2 bottom-2 left-0 w-1 rounded-[var(--radius-sm)] ${
-              connConfirmed
-                ? connConfirmed.verdict === 'short'
-                  ? 'bg-blocked'
-                  : 'bg-safe'
-                : 'bg-muted'
-            }`}
-          />
-          <div className="min-w-0">
-            <p className="type-label">Connection</p>
-            <p className="type-h3 truncate">
-              {isFixtureMode
-                ? conn.loading
-                  ? 'Loading connection preview…'
-                  : conn.error
-                    ? 'Connection preview unavailable.'
-                    : connConfirmed
-                      ? `DDU transfer: ${connConfirmed.verdict}`
-                      : conn.data
-                        ? 'Cannot confirm connection'
-                        : 'Open connection preview'
-                : 'Open connection preview'}
-            </p>
-            <p className="type-small truncate text-muted">
-              {isFixtureMode && conn.data
-                ? 'Synthetic demo · simulate incoming delay'
-                : 'Simulate incoming train delay at interchange'}
-            </p>
+        <SnowHoverCard href="/connection/">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="shrink-0 rounded-xl border border-accent-soft/30 bg-frost-tint p-2">
+                <PixelTrain className="h-8 w-8" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="type-label text-accent">Train connection</p>
+                <p className="type-h3 truncate">
+                  {isFixtureMode
+                    ? conn.loading
+                      ? 'Checking sample transfer…'
+                      : conn.error
+                        ? 'Connection preview unavailable'
+                        : connConfirmed
+                          ? `DDU transfer · ${connConfirmed.marginMinutes >= 0 ? `${connConfirmed.marginMinutes} min spare` : `${Math.abs(connConfirmed.marginMinutes)} min short`}`
+                          : conn.data
+                            ? 'Cannot confirm transfer'
+                            : 'Check a train transfer'
+                    : 'Check a train transfer'}
+                </p>
+                <p className="type-small truncate text-muted">
+                  {isFixtureMode && conn.data
+                    ? 'Test how incoming train delays affect your transfer'
+                    : 'Simulate an incoming delay at your interchange'}
+                </p>
+              </div>
+            </div>
+            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
+              arrow_forward
+            </span>
           </div>
-          <span className="type-data shrink-0 text-ink">
-            {isFixtureMode && connConfirmed
-              ? connConfirmed.marginMinutes >= 0
-                ? `${connConfirmed.marginMinutes} min spare`
-                : `${Math.abs(connConfirmed.marginMinutes)} min short`
-              : 'Open'}
-          </span>
-        </Link>
+        </SnowHoverCard>
 
-        <Link
-          href={`/air/window/?place=${encodeURIComponent(place.label)}`}
-          className="relative flex min-h-16 items-center justify-between gap-4 border-b border-line py-3 pl-4 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute top-2 bottom-2 left-0 w-1 rounded-[var(--radius-sm)] ${
-              bestAir ? 'bg-safe' : 'bg-muted'
-            }`}
-          />
-          <div className="min-w-0">
-            <p className="type-label">Air Window · 90 min</p>
-            <p className="type-h3 truncate">
-              {isFixtureMode
-                ? air.loading
-                  ? 'Loading air window preview…'
-                  : air.error
-                    ? 'Air Window preview unavailable.'
-                    : bestAir
-                      ? formatAirRange(bestAir.start, bestAir.end)
-                      : `No synthetic fixture for ${place.label}.`
-                : 'Open air window preview'}
-            </p>
-            <p className="type-small truncate text-muted">
-              {isFixtureMode && air.data
-                ? `Synthetic demo · model forecast · ${place.label}`
-                : `Check lowest 90-min PM2.5 windows for ${place.label}`}
-            </p>
+        <SnowHoverCard href={`/air/window/?place=${encodeURIComponent(place.label)}`}>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="shrink-0 rounded-xl border border-safe/30 bg-safe-tint p-2">
+                <PixelAirBreeze className="h-8 w-8" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="type-label text-safe">Outdoor air window · 90 min</p>
+                <p className="type-h3 truncate">
+                  {isFixtureMode
+                    ? air.loading
+                      ? 'Finding cleaner air windows…'
+                      : air.error
+                        ? 'Air forecast unavailable'
+                        : bestAir
+                          ? `${formatAirRange(bestAir.start, bestAir.end)}`
+                          : `No sample air forecast for ${place.label}`
+                    : 'Find cleaner outdoor hours'}
+                </p>
+                <p className="type-small truncate text-muted">
+                  {isFixtureMode && bestAir && air.data
+                    ? `Around ${bestAir.averagePm25.toFixed(1)} ${air.data.unit} forecast PM2.5 in ${place.label}`
+                    : `Compare 90-min forecast air windows in ${place.label}`}
+                </p>
+              </div>
+            </div>
+            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
+              arrow_forward
+            </span>
           </div>
-          <span className="type-data shrink-0 text-ink">
-            {isFixtureMode && bestAir && air.data
-              ? `${bestAir.averagePm25.toFixed(2)} ${air.data.unit}`
-              : isFixtureMode && air.data
-                ? 'No data'
-                : 'Open'}
-          </span>
-        </Link>
-        <Link href={`/air/?city=${encodeURIComponent(place.cpcbCity)}`} className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
-          View air stations
-        </Link>
+        </SnowHoverCard>
+
+        <SnowHoverCard href={`/air/?city=${encodeURIComponent(place.cpcbCity)}&lat=${place.lat}&lng=${place.lng}`}>
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="type-h3">Browse local air stations</p>
+              <p className="type-small text-muted">See reported station readings near {place.label}</p>
+            </div>
+            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
+              arrow_forward
+            </span>
+          </div>
+        </SnowHoverCard>
       </div>
     </section>
   );

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { PixelFogMascot, PixelLantern, PixelSnowflake } from '@/components/winter/PixelDoodles';
+import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 
 export type StateVariant = 'loading' | 'empty' | 'stale' | 'partial' | 'error';
 
@@ -15,35 +17,18 @@ export interface StateBlockProps {
   action?: StateBlockAction;
 }
 
-const VARIANT_META: Record<StateVariant, { label: string; dotClass: string; surfaceClass: string }> = {
-  loading: {
-    label: 'Loading',
-    dotClass: 'bg-muted',
-    surfaceClass: 'bg-surface border-line',
-  },
-  empty: {
-    label: 'No watches yet',
-    dotClass: 'bg-muted',
-    surfaceClass: 'bg-surface border-line',
-  },
-  stale: {
-    label: 'Stale data',
-    dotClass: 'bg-accent-soft',
-    surfaceClass: 'bg-accent-tint border-line',
-  },
-  partial: {
-    label: 'Partial data',
-    dotClass: 'bg-accent-soft',
-    surfaceClass: 'bg-accent-tint border-line',
-  },
-  error: {
-    label: 'Source error',
-    dotClass: 'bg-blocked',
-    surfaceClass: 'bg-surface border-line',
-  },
+const VARIANT_META: Record<
+  StateVariant,
+  { surfaceClass: string; icon: 'mascot' | 'lantern' | 'flake' }
+> = {
+  loading: { surfaceClass: 'frost-glass border-white/85', icon: 'flake' },
+  empty: { surfaceClass: 'frost-glass border-white/85', icon: 'mascot' },
+  stale: { surfaceClass: 'bg-ember-tint/90 border-ember/45', icon: 'lantern' },
+  partial: { surfaceClass: 'bg-ember-tint/90 border-ember/45', icon: 'lantern' },
+  error: { surfaceClass: 'bg-blocked-tint/90 border-blocked/35', icon: 'lantern' },
 };
 
-/** Render a designed state block for loading, empty, stale, partial, or error states. */
+/** Render a friendly state block without status pills. */
 export function StateBlock({ variant, title, body, action }: StateBlockProps) {
   const meta = VARIANT_META[variant];
   const isEmpty = variant === 'empty';
@@ -51,33 +36,39 @@ export function StateBlock({ variant, title, body, action }: StateBlockProps) {
   return (
     <section
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
-      className={`rounded-[var(--radius-card)] border p-4 ${meta.surfaceClass}`}
+      className={`rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-one)] backdrop-blur-md sm:p-8 ${meta.surfaceClass}`}
     >
-      {!isEmpty ? (
-        <div className="mb-1 flex items-center gap-2">
-          <span className={`inline-block h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
-          <span className="type-label">{meta.label}</span>
+      <div
+        className={`flex gap-4 ${
+          isEmpty ? 'flex-col items-center text-center' : 'flex-row items-start text-left'
+        }`}
+      >
+        <div className="shrink-0">
+          {meta.icon === 'mascot' ? (
+            <PixelFogMascot className="h-11 w-11" />
+          ) : meta.icon === 'lantern' ? (
+            <PixelLantern className="h-9 w-9" />
+          ) : (
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky/70">
+              <PixelSnowflake className="h-5 w-5" />
+            </span>
+          )}
         </div>
-      ) : null}
 
-      <h2 className={`type-h3 ${isEmpty ? 'text-center' : 'text-left'}`}>{title}</h2>
-      <p className={`type-small mt-1 text-muted ${isEmpty ? 'text-center' : 'text-left'}`}>{body}</p>
+        <div className={`min-w-0 ${isEmpty ? 'max-w-md space-y-1.5' : 'flex-1 space-y-1'}`}>
+          <h2 className="type-h3">{title}</h2>
+          <p className="type-small text-muted">{body}</p>
+        </div>
+      </div>
 
       {action ? (
-        <div className="mt-3">
+        <div className={`mt-5 ${isEmpty ? 'flex justify-center' : ''}`}>
           {action.href ? (
-            <Link
-              href={action.href}
-              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface px-4 type-body font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
+            <Link href={action.href} className={btnSecondaryClass}>
               {action.label}
             </Link>
           ) : (
-            <button
-              type="button"
-              onClick={action.onClick}
-              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface px-4 type-body font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
+            <button type="button" onClick={action.onClick} className={btnSecondaryClass}>
               {action.label}
             </button>
           )}

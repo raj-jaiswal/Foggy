@@ -19,7 +19,7 @@ export interface ApiEvent {
   isBase64Encoded?: boolean;
 }
 
-function partitionFor(headers: ApiEvent['headers']) {
+export function partitionFor(headers: ApiEvent['headers']) {
   const values = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() === 'x-device-id');
   const token = values[0]?.[1];
   if (values.length !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -109,10 +109,11 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
       if ('kind' in inputs) {
         const allowed = ['kind','routeId','deadline','mode','parkAndWalkMinutes','bufferMinutes','prepMinutes'];
         if (inputs.routeSource === 'manual') allowed.push('routeSource','routeMinutes');
+        if (mode === 'live' && inputs.routeSource === 'manual') allowed.push('destLat','destLng');
         if (inputs.routeSource === 'osrm') allowed.push('routeSource','originLat','originLng','destLat','destLng');
         if (inputs.kind !== 'departure' || Object.keys(inputs).some(k => !allowed.includes(k)) || typeof inputs.deadline !== 'string' ||
             typeof inputs.mode !== 'string' || typeof inputs.routeId !== 'string') {
-          return await rejected(400,'BAD_INPUT','Supply Departure fixture inputs without travel or fog overrides.');
+          return await rejected(400,'BAD_INPUT','Supply Departure inputs without travel or fog overrides.');
         }
         if (inputs.routeSource) {
           if (inputs.routeId !== inputs.routeSource ||
@@ -123,12 +124,13 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
           const previous = await store.findRequest(partition,requestId);
           if (previous) return replay(previous);
         }
-        const plan = mode === 'fixtures' ? await departurePlan(inputs,ms) : null;
+        const plan = await departurePlan(inputs,ms,mode);
         if (!plan && mode === 'fixtures' && inputs.routeSource === 'osrm') {
           return await rejected(422,'ROUTE_UNAVAILABLE',routeUnavailable);
         }
         if (!plan) return await rejected(422,'CANNOT_EVALUATE','No supported Departure plan. Watch was not saved.');
-        watch = {id,kind:'departure',createdAt,inputs,plan,fixtureHistory:wakeHistory(ms,plan.wakeBy)};
+        watch = {id,kind:'departure',createdAt,inputs,plan,
+          ...(mode === 'fixtures' ? {fixtureHistory:wakeHistory(ms,plan.wakeBy)} : {})};
       } else {
         if (mode === 'live') {
           const previous = await store.findRequest(partition,requestId);

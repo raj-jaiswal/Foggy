@@ -11,13 +11,26 @@ export interface StationSnapshot {
   pollutants: { name: string; value: number; min?: number; max?: number }[];
 }
 
-export interface StationData {
+export interface OpenAQStation {
+  id: string;
+  name: string;
+  distanceMeters: number;
+  provider: string;
+  owner: string;
+  pm25: { value: number; unit: string; time: string };
+}
+
+export type StationData = {
+  source: 'openaq';
+  reason?: never;
+  stations: OpenAQStation[];
+} | {
   source: 'synthetic fixture' | 'CPCB' | 'unavailable';
   reason?: 'missing_key' | 'http_status' | 'bad_envelope' | 'city_mismatch' | 'no_records'
     | 'no_usable_records' | 'timeout' | 'fetch_error' | 'page_limit';
   message?: string;
   stations: StationSnapshot[];
-}
+};
 
 export interface RailOption {
   service: string;
