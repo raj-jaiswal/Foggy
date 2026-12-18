@@ -1,63 +1,52 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  Bricolage_Grotesque,
-  IBM_Plex_Mono,
-  Instrument_Sans,
-  Newsreader,
-} from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import './globals.css';
 
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-newsreader',
+const unbounded = localFont({
+  src: '../fonts/unbounded.woff2',
+  weight: '500 800',
+  variable: '--font-winter-display',
   display: 'swap',
 });
 
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-bricolage',
-  display: 'swap',
-});
-
-const instrument = Instrument_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const instrument = localFont({
+  src: '../fonts/instrument-sans.woff2',
+  weight: '400 700',
   variable: '--font-instrument',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['500'],
+const ibmPlexMono = localFont({
+  src: [
+    { path: '../fonts/ibm-plex-mono-400.woff2', weight: '400', style: 'normal' },
+    { path: '../fonts/ibm-plex-mono-500.woff2', weight: '500', style: 'normal' },
+    { path: '../fonts/ibm-plex-mono-600.woff2', weight: '600', style: 'normal' },
+  ],
   variable: '--font-ibm-plex-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
   title: 'Foggy',
-  description: 'A winter fog companion for one morning.',
+  description: 'A friendly winter morning companion for fog, trains, and air quality.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#F7F5F0',
+  themeColor: '#B0DBF8',
 };
 
-/** Render the root HTML shell with self-hosted fonts and responsive dispatch container. */
+/** Render the full-width root HTML shell with self-hosted winter fonts. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${bricolage.variable} ${instrument.variable} ${ibmPlexMono.variable}`}
+      className={`${unbounded.variable} ${instrument.variable} ${ibmPlexMono.variable}`}
     >
-      <body className="bg-bg text-text antialiased">
-        <div className="mx-auto min-h-dvh w-full max-w-[1040px] px-4 pb-12 md:px-8">
-          {children}
-        </div>
+      <body className="min-h-dvh w-full overflow-x-clip bg-bg text-text antialiased">
+        <div className="min-h-dvh w-full pb-16">{children}</div>
       </body>
     </html>
   );

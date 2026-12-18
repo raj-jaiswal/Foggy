@@ -5,13 +5,15 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ConnectionVerdictView } from '@/components/ConnectionVerdictView';
-import { WatchRecheck } from '@/components/WatchRecheck';
 import { LiveVerdict } from '@/components/LiveConnectionScreen';
 import { StateBlock } from '@/components/StateBlock';
+import { WatchRecheck } from '@/components/WatchRecheck';
+import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
+import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { getApiBase } from '@/lib/api';
 import { describeWatchError, getWatch } from '@/lib/watchApi';
 
-/** Render one saved Connection watch snapshot from GET /watches/{id} without reevaluating. */
+/** Render one saved Connection watch snapshot without reevaluating. */
 export function SavedWatchScreen() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id')?.trim() ?? '';
@@ -43,9 +45,7 @@ export function SavedWatchScreen() {
     setErrorState(null);
 
     getWatch(id, controller.signal).then((outcome) => {
-      if (controller.signal.aborted || seq !== seqRef.current) {
-        return;
-      }
+      if (controller.signal.aborted || seq !== seqRef.current) return;
       setLoading(false);
       if (outcome.response.ok) {
         if (outcome.response.watch.kind !== 'connection') {
@@ -88,9 +88,7 @@ export function SavedWatchScreen() {
     setErrorState(null);
 
     getWatch(id, controller.signal).then((outcome) => {
-      if (controller.signal.aborted || seq !== seqRef.current) {
-        return;
-      }
+      if (controller.signal.aborted || seq !== seqRef.current) return;
       setLoading(false);
       if (outcome.response.ok) {
         if (outcome.response.watch.kind !== 'connection') {
@@ -118,76 +116,76 @@ export function SavedWatchScreen() {
   }, [apiBase, id]);
 
   return (
-    <main className="space-y-6 py-4">
-      <header className="space-y-3 border-b border-line pb-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href="/#saved-watches"
-            className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <span className="foggy-icon" aria-hidden="true">
-              arrow_back
-            </span>
+    <main className="w-full">
+      <WinterHeroShell variant="compact">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/#saved-watches" className={btnSecondaryClass}>
+            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
             <span>Back to Saved watches</span>
           </Link>
-          <Link
-            href="/watch/connection/new/"
-            className="inline-flex min-h-11 items-center px-2 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            S4 setup
+          <Link href="/watch/connection/new/" className={btnSecondaryClass}>
+            New connection watch
           </Link>
         </div>
-      </header>
+      </WinterHeroShell>
 
-      {!id ? (
-        <StateBlock
-          variant="error"
-          title="This watch isn't saved on this device."
-          body="No watch ID was provided."
-          action={{ label: 'Back to Today', href: '/' }}
-        />
-      ) : !apiBase ? (
-        <StateBlock
-          variant="error"
-          title="Saved watch unavailable."
-          body="API base URL is not configured."
-        />
-      ) : loading ? (
-        <StateBlock
-          variant="loading"
-          title="Loading saved watch…"
-          body="Reading the stored snapshot for this device."
-        />
-      ) : errorState ? (
-        <StateBlock
-          variant="error"
-          title={
-            errorState.status === 404
-              ? "This watch isn't saved on this device."
-              : 'Could not open saved watch.'
-          }
-          body={errorState.message}
-          action={
-            errorState.status === 404
-              ? { label: 'Back to Today', href: '/' }
-              : { label: 'Retry', onClick: loadSavedWatch }
-          }
-        />
-      ) : watch ? (
-        <>
-          <Link href={`/watch/alternatives/?id=${encodeURIComponent(watch.id)}`}
-            className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
-            {watch.verdict.source === 'railradar' ? 'Switch onward train' : 'View synthetic alternatives'}
-          </Link>
-          <WatchRecheck watch={watch} update={next => { if (next.kind === 'connection') setWatch(next); }} />
-          {watch.verdict.source === 'railradar' ? <LiveVerdict result={watch.verdict} /> : <ConnectionVerdictView
-            evaluated={watch.verdict}
-            showFixtureCase={!watch.history?.some(entry => entry.action === 'switch')}
-            savedAt={watch.createdAt}
-            storageMode={storageMode ?? undefined}
-          />}
-        </>
-      ) : null}
+      <div className={`${pageContainerClass} py-10`}>
+        {!id ? (
+          <StateBlock
+            variant="error"
+            title="This watch isn't saved on this device."
+            body="No watch ID was provided."
+            action={{ label: 'Back to Today', href: '/' }}
+          />
+        ) : !apiBase ? (
+          <StateBlock
+            variant="error"
+            title="Saved watch unavailable"
+            body="Connect to the Foggy server to open saved watches."
+          />
+        ) : loading ? (
+          <StateBlock
+            variant="loading"
+            title="Loading your saved watch…"
+            body="Opening the snapshot saved on this browser."
+          />
+        ) : errorState ? (
+          <StateBlock
+            variant="error"
+            title={
+              errorState.status === 404
+                ? "This watch isn't saved on this device."
+                : 'Could not open saved watch.'
+            }
+            body={errorState.message}
+            action={
+              errorState.status === 404
+                ? { label: 'Back to Today', href: '/' }
+                : { label: 'Try again', onClick: loadSavedWatch }
+            }
+          />
+        ) : watch ? (
+          <div className="space-y-8">
+            <Link
+              href={`/watch/alternatives/?id=${encodeURIComponent(watch.id)}`}
+              className={btnSecondaryClass}
+            >
+              {watch.verdict.source === 'railradar' ? 'Switch onward train' : 'View synthetic alternatives'}
+            </Link>
+            <WatchRecheck watch={watch} update={(next) => { if (next.kind === 'connection') setWatch(next); }} />
+            {watch.verdict.source === 'railradar' ? (
+              <LiveVerdict result={watch.verdict} />
+            ) : (
+              <ConnectionVerdictView
+                evaluated={watch.verdict}
+                showFixtureCase={!watch.history?.some((entry) => entry.action === 'switch')}
+                savedAt={watch.createdAt}
+                storageMode={storageMode ?? undefined}
+              />
+            )}
+          </div>
+        ) : null}
+      </div>
     </main>
   );
 }

@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ConnectionVerdictView } from '@/components/ConnectionVerdictView';
 import { StateBlock } from '@/components/StateBlock';
+import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
+import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { evaluateConnection, getApiBase } from '@/lib/api';
 import { CONNECTION_EVALUATION_DEFAULTS } from '@/lib/demoInputs';
 import { formatIstDateTime } from '@/lib/forecastText';
@@ -15,14 +17,12 @@ export interface ConnectionVerdictScreenProps {
 }
 
 function parseQueryInt(raw: string | null, fallback: number): number {
-  if (!raw || !/^\d+$/.test(raw.trim())) {
-    return fallback;
-  }
+  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
   const n = Number(raw.trim());
   return Number.isInteger(n) && n >= 0 && n <= 1440 ? n : fallback;
 }
 
-/** Render S5 Connection verdict (synthetic demo) from POST /connection/evaluate. */
+/** Render Connection verdict (sample demo) from POST /connection/evaluate. */
 export function ConnectionVerdictScreen({ fixtureCase }: ConnectionVerdictScreenProps) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -117,56 +117,48 @@ export function ConnectionVerdictScreen({ fixtureCase }: ConnectionVerdictScreen
   const abstained = payload && payload.verdict === 'unknown' ? payload : null;
 
   return (
-    <main className="space-y-6 py-4">
-      <header className="space-y-3 border-b border-line pb-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href="/watch/connection/new/"
-            className="inline-flex min-h-11 items-center gap-1 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <span className="foggy-icon" aria-hidden="true">
-              arrow_back
-            </span>
+    <main className="w-full">
+      <WinterHeroShell variant="compact">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/watch/connection/new/" className={btnSecondaryClass}>
+            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
             <span>Back to setup</span>
           </Link>
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center px-2 type-body text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Today
-          </Link>
+          <Link href="/" className={btnSecondaryClass}>Today</Link>
         </div>
-      </header>
+      </WinterHeroShell>
 
-      {!apiBase ? (
-        <StateBlock
-          variant="error"
-          title="Connection verdict unavailable."
-          body="API base URL is not configured."
-        />
-      ) : loading ? (
-        <StateBlock
-          variant="loading"
-          title="Evaluating connection verdict…"
-          body="Loading evaluated fixture verdict from POST /connection/evaluate."
-        />
-      ) : apiError ? (
-        <StateBlock
-          variant="error"
-          title="Connection verdict unavailable."
-          body={apiError.message}
-          action={{ label: 'Retry', onClick: runEvaluate }}
-        />
-      ) : abstained ? (
-        <StateBlock
-          variant="partial"
-          title="Connection verdict unavailable."
-          body={`${abstained.verdictLine} Computed: ${formatIstDateTime(abstained.computedAt)}.`}
-          action={{ label: 'Retry', onClick: runEvaluate }}
-        />
-      ) : evaluated ? (
-        <ConnectionVerdictView evaluated={evaluated} />
-      ) : null}
+      <div className={`${pageContainerClass} py-10`}>
+        {!apiBase ? (
+          <StateBlock
+            variant="error"
+            title="Connection verdict unavailable"
+            body="Connect to the Foggy server to check this connection."
+          />
+        ) : loading ? (
+          <StateBlock
+            variant="loading"
+            title="Checking your transfer…"
+            body="Evaluating arrival times and walking allowances."
+          />
+        ) : apiError ? (
+          <StateBlock
+            variant="error"
+            title="Connection verdict unavailable"
+            body={apiError.message}
+            action={{ label: 'Try again', onClick: runEvaluate }}
+          />
+        ) : abstained ? (
+          <StateBlock
+            variant="partial"
+            title="Connection verdict unavailable"
+            body={`${abstained.verdictLine} Checked ${formatIstDateTime(abstained.computedAt)}.`}
+            action={{ label: 'Try again', onClick: runEvaluate }}
+          />
+        ) : evaluated ? (
+          <ConnectionVerdictView evaluated={evaluated} />
+        ) : null}
+      </div>
     </main>
   );
 }

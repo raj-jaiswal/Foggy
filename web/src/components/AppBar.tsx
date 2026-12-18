@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PixelFogMascot } from '@/components/winter/PixelDoodles';
 import { PLACE_OPTIONS } from '@/lib/fixtures';
 
 export interface AppBarProps {
@@ -9,69 +10,117 @@ export interface AppBarProps {
   onSelectPlace?: (placeLabel: string) => void;
 }
 
-/** Render the top app bar with a place picker. */
+/** Render the top bar with Foggy mascot, floating overlay place picker, and navigation. */
 export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
   const [open, setOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   const handleSelect = (label: string) => {
     setOpen(false);
-    if (onSelectPlace) {
-      onSelectPlace(label);
-    }
+    if (onSelectPlace) onSelectPlace(label);
   };
 
   return (
-    <header className="relative pt-3 pb-2">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen((prev) => !prev)}
-          aria-expanded={open}
-          aria-haspopup="listbox"
-          aria-label={`Selected place: ${placeLabel}. Open place picker`}
-          className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-[var(--radius-sm)] pr-2 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <span className="type-h3">{placeLabel}</span>
-          <span className="foggy-icon text-ink" aria-hidden="true">
-            {open ? 'expand_less' : 'expand_more'}
-          </span>
-        </button>
-        <Link href="/settings/" className="type-small inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4">
-          <span aria-hidden="true" className="foggy-icon">settings</span>
-          Settings
-        </Link>
-      </div>
+    <header className="relative z-40 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-white/80 bg-white/80 px-3.5 py-1.5 shadow-sm backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <PixelFogMascot className="h-7 w-7" />
+            <span className="font-[family-name:var(--font-display)] text-sm font-bold tracking-tight text-ink">
+              Foggy
+            </span>
+          </Link>
 
-      {open ? (
-        <div
-          role="listbox"
-          aria-label="Places"
-          className="mt-1 rounded-[var(--radius-card)] border border-line bg-surface p-1"
-        >
-          {PLACE_OPTIONS.map((option) => {
-            const selected = option.label === placeLabel;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                onClick={() => handleSelect(option.label)}
-                className={`flex min-h-11 w-full items-center justify-between rounded-[var(--radius-sm)] px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                  selected ? 'bg-accent-tint text-ink' : 'text-text'
-                }`}
+          <div ref={pickerRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setOpen((prev) => !prev)}
+              aria-expanded={open}
+              aria-haspopup="listbox"
+              aria-label={`Selected place: ${placeLabel}. Open place picker`}
+              className="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl border border-white/80 bg-white/80 px-3.5 text-left text-ink shadow-sm backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="foggy-icon text-accent" aria-hidden="true">
+                location_on
+              </span>
+              <span className="type-h3">{placeLabel}</span>
+              <span className="foggy-icon text-ink" aria-hidden="true">
+                {open ? 'expand_less' : 'expand_more'}
+              </span>
+            </button>
+
+            {open ? (
+              <div
+                role="listbox"
+                aria-label="Places"
+                className="absolute left-0 top-full z-50 mt-2 w-60 rounded-[var(--radius-card)] border border-line bg-white/95 p-1.5 shadow-xl backdrop-blur-md"
               >
-                <span className="type-body">{option.label}</span>
-                {selected ? (
-                  <span className="foggy-icon text-accent" aria-hidden="true">
-                    check
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                {PLACE_OPTIONS.map((option) => {
+                  const selected = option.label === placeLabel;
+                  return (
+                    <button
+                      key={option.label}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => handleSelect(option.label)}
+                      className={`flex min-h-11 w-full items-center justify-between rounded-[var(--radius-sm)] px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                        selected ? 'bg-frost-tint font-semibold text-ink' : 'text-text hover:bg-bg'
+                      }`}
+                    >
+                      <span className="type-body">{option.label}</span>
+                      {selected ? (
+                        <span className="foggy-icon text-accent" aria-hidden="true">
+                          check
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+
+        <nav aria-label="Primary" className="flex items-center gap-2">
+          <Link
+            href="/air/"
+            className="inline-flex min-h-11 items-center rounded-xl border border-white/80 bg-white/75 px-4 type-small font-semibold text-ink backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Air stations
+          </Link>
+          <Link
+            href="/settings/"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/80 bg-white/75 px-4 type-small font-semibold text-ink backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span aria-hidden="true" className="foggy-icon text-accent">
+              settings
+            </span>
+            <span>Settings</span>
+          </Link>
+        </nav>
+      </div>
     </header>
   );
 }
