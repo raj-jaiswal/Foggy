@@ -5,6 +5,7 @@ type EvaluatedVerdict = Extract<ConnectionEvaluation, { source: 'synthetic fixtu
 
 export interface ConnectionVerdictViewProps {
   evaluated: EvaluatedVerdict;
+  showFixtureCase?: boolean;
   savedAt?: string;
   storageMode?: StorageMode;
 }
@@ -12,6 +13,7 @@ export interface ConnectionVerdictViewProps {
 /** Render the S5 verdict, legs, interchange, reasons, assumptions, and backups. */
 export function ConnectionVerdictView({
   evaluated,
+  showFixtureCase = true,
   savedAt,
   storageMode,
 }: ConnectionVerdictViewProps) {
@@ -40,7 +42,7 @@ export function ConnectionVerdictView({
         ) : null}
 
         <p className="type-label">
-          S5 · Verdict: {evaluated.verdict} · Case: {evaluated.fixtureCase}
+          S5 · Verdict: {evaluated.verdict}{showFixtureCase && ` · Case: ${evaluated.fixtureCase}`}
         </p>
         <h1
           className={`type-editorial ${

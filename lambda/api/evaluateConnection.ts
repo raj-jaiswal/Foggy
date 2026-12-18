@@ -5,6 +5,7 @@ import { evaluateConnection } from '../core/connectionEngine.ts';
 import { fogBand } from '../core/fogBand.ts';
 import { time } from '../core/railTime.ts';
 import type { TimedService } from '../core/railTypes.ts';
+import { services } from '../fixtures/watchDetails.ts';
 import { syntheticRailCases } from '../fixtures/railCases.ts';
 
 export function validRequest(value: unknown): value is ConnectionEvaluationRequest {
@@ -57,12 +58,17 @@ export function evaluationResponse(body: string | undefined, dataMode: 'fixtures
 
   const fixtureCase = request.fixtureCase ?? 'safe';
   const snapshot = syntheticRailCases[fixtureCase];
-  if (request.train1Id !== snapshot.incoming.id || request.train2Id !== snapshot.onward.id ||
+  const serviceChoice = services.find(s => s.id === request.train2Id);
+  if (serviceChoice?.cancelled) return invalid('This onward service is cancelled.');
+  if (request.train1Id !== snapshot.incoming.id || !serviceChoice ||
       request.interchange !== snapshot.interchange || request.serviceDate !== snapshot.incoming.serviceDate) {
     return invalid('No matching fixture for this ordered pair, interchange and service date.');
   }
   const {walkMinutes, boardingBuffer} = request;
-  const pair = {...snapshot, walkMinutes, boardingBufferMinutes: boardingBuffer};
+  const onward = request.train2Id === snapshot.onward.id ? snapshot.onward : {
+    ...snapshot.onward, ...serviceChoice, delayMinutes:0, reportedAt:snapshot.asOf,
+  };
+  const pair = {...snapshot, onward, walkMinutes, boardingBufferMinutes: boardingBuffer};
   const result = evaluateConnection(pair);
   if (result.verdict === 'unknown') return unavailable(result.reason, pair.asOf);
 

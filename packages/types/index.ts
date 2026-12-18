@@ -172,15 +172,26 @@ export interface SourceHealth {
 
 export interface ApiError {
   ok: false;
-  error: { code: string; message: string; retryable: boolean; source?: SourceName };
+  error: { code: string; message: string; retryable: boolean; retryAfterSeconds?: number; source?: SourceName };
 }
 
 export type ApiResult<T> = ({ ok: true; dataMode: 'live' | 'fixtures' } & T) | ApiError;
 
+export type RouteCoordinates = {
+  originLat: number;
+  originLng: number;
+  destLat: number;
+  destLng: number;
+};
+
+export type DepartureRequest =
+  | (DepartureInput & {routeSource: Exclude<DepartureInput['routeSource'],'osrm'>})
+  | (Omit<DepartureInput,'routeMinutes'|'routeSource'> & RouteCoordinates & {routeSource:'osrm'});
+
 export interface DepartureInput {
   deadline: string;
   routeMinutes: number;
-  /** Caller-reported provenance. The preview does not query routing providers. */
+  /** Source of the resolved whole-minute estimate used in the arithmetic. */
   routeSource: 'manual' | 'fixture' | 'osrm' | 'mappls';
   bufferMinutes: number;
   prepMinutes: number;

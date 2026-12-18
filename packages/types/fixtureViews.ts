@@ -1,18 +1,21 @@
 export interface StationSnapshot {
   id: string;
   name: string;
-  aqi: number;
+  aqi: number | null;
   band: string;
   stale: boolean;
   age: string;
   updatedAt: string;
   scale: 'CPCB';
-  dominant: string;
-  pollutants: { name: string; value: number }[];
+  dominant: string | null;
+  pollutants: { name: string; value: number; min?: number; max?: number }[];
 }
 
 export interface StationData {
-  source: 'synthetic fixture' | 'unavailable';
+  source: 'synthetic fixture' | 'CPCB' | 'unavailable';
+  reason?: 'missing_key' | 'http_status' | 'bad_envelope' | 'city_mismatch' | 'no_records'
+    | 'no_usable_records' | 'timeout' | 'fetch_error' | 'page_limit';
+  message?: string;
   stations: StationSnapshot[];
 }
 

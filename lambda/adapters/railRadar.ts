@@ -24,7 +24,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   const cache = new Map<string,{until:number; run:Run}>();
   const pending = new Map<string,Promise<Run | null>>();
 
-  function context() {
+  function context(refresh = false) {
     const key = process.env.RAILRADAR_API_KEY?.trim();
     if (!key || state.halted) return null;
     const id = createHash('sha256').update(key).digest('hex');
@@ -58,7 +58,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
       if (state.halted || !validNumber(number) || number.includes(key)) return null;
       const name = `${id}:${number}`;
       const hit = cache.get(name);
-      if (hit && hit.until > Date.now()) return quota.available(id,Date.now()) ? hit.run : null;
+      if (!refresh && hit && hit.until > Date.now()) return quota.available(id,Date.now()) ? hit.run : null;
       cache.delete(name);
       const active = pending.get(name);
       if (active) return active;
@@ -74,12 +74,12 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   // One lookup context shares the two-attempt budget across both trains.
   async function resolvePair(journey: Omit<RailJourney,'origin'|'destination'> & {
     origin?:string; destination?:string;
-  }): Promise<{pair:RailPair} | {unconfirmed:string}> {
+  }, refresh = false): Promise<{pair:RailPair} | {unconfirmed:string}> {
     const first = journey.incoming.id;
     const second = journey.onward.id;
     let unconfirmed = first;
     try {
-      const load = context();
+      const load = context(refresh);
       const {interchange,transferDate,nextDay,walkMinutes,boardingBufferMinutes,visibilityMeters} = journey;
       const midnight = time(`${transferDate}T00:00+05:30`);
       const codes = [journey.origin,interchange,journey.destination].filter(s=>s !== undefined);

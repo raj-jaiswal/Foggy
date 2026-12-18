@@ -30,10 +30,13 @@ test('six synthetic CPCB stations, dominant sub-index, staleness and empty looku
   assert.equal(data.stations[2].stale,false);
   assert.equal(data.stations[3].stale,true);
   assert.deepEqual((await station('missing')).stations,[]);
+  const key = process.env.DATA_GOV_IN_API_KEY;
+  delete process.env.DATA_GOV_IN_API_KEY;
+  t.after(()=>{if(key!==undefined) process.env.DATA_GOV_IN_API_KEY=key;});
   process.env.DATA_MODE = 'live';
   try {
     for (const id of [undefined,'river']) {
-      assert.deepEqual(await station(id),{ok:true,dataMode:'live',source:'unavailable',stations:[]});
+      assert.deepEqual(await station(id),{ok:true,dataMode:'live',source:'unavailable',reason:'missing_key',stations:[]});
     }
     assert.equal(spy.mock.callCount(),0);
   } finally { process.env.DATA_MODE = 'fixtures'; }

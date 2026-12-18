@@ -63,4 +63,14 @@ test('local memory JSON create, list, reopen and device preflights',async t=>{
   const opened=await fetch(`${url}/${watch.id}`,{headers});
   assert.equal(opened.status,200);
   assert.deepEqual((await opened.json()).watch,watch);
+  const target=`${url}/${watch.id}`;
+  const switched=await fetch(target+'/switch',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({train2Id:'DEMO-B'})});
+  assert.equal(switched.status,200);
+  const check=()=>fetch(target+'/recheck',{method:'POST',headers});
+  const checked=await check();
+  assert.equal(checked.status,200);
+  assert.equal((await checked.json()).changed,false);
+  const refused=await check();
+  assert.equal(refused.status,429);
+  assert.ok(Number(refused.headers.get('retry-after'))>0);
 });

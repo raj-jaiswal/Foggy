@@ -4,6 +4,7 @@ import type { ApiResult, ConnectionEvaluation, LiveConnectionEvaluation, TrainLe
 import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
 import { StateBlock } from '@/components/StateBlock';
+import { createWatch } from '@/lib/watchApi';
 import { evaluateConnection } from '@/lib/api';
 import { formatIstDateTime } from '@/lib/forecastText';
 
@@ -21,7 +22,7 @@ function Report({ leg, arrival }: { leg: TrainLeg; arrival: boolean }) {
   );
 }
 
-function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
+export function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
   return (
     <section aria-label="Connection verdict" className="space-y-3">
       <p className="type-label">S5 &middot; {result.provider} &middot; {result.verdict}</p>
@@ -39,6 +40,26 @@ function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
 /** Keep S5 in this view so navigation or hydration never repeats a paid lookup. */
 export function LiveConnectionScreen() {
   const [result, setResult] = useState<ApiResult<ConnectionEvaluation> | null>(null);
+  const [saved, setSaved] = useState('');
+  const [error, setError] = useState('');
+  async function save(verdict: LiveConnectionEvaluation) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const {response} = await createWatch({
+        train1Id:verdict.leg1.trainNumber, train2Id:verdict.leg2.trainNumber,
+        serviceDate:verdict.leg1.scheduledArrival.slice(0,10), interchange:verdict.interchange.code,
+        walkMinutes:verdict.walkMinutes, boardingBuffer:verdict.boardingBuffer,
+      });
+      if (response.ok) setSaved(response.watch.id);
+      else setError(response.error.message);
+    } finally {
+      setBusy(false);
+      pending.current = false;
+    }
+  }
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -98,7 +119,16 @@ export function LiveConnectionScreen() {
             : result.source === 'railradar' ? <LiveVerdict result={result} />
             : <StateBlock variant="partial" title="Cannot confirm connection."
                 body={result.source === 'unavailable' ? result.verdictLine : 'API mode changed. Reload to continue.'} />}
-          <button type="button" className={button} onClick={() => setResult(null)}>Edit connection</button>
+          {result.ok && result.source === 'railradar' && (
+            <div className="space-y-2">
+              {saved ? <Link href={`/watch/saved/?id=${encodeURIComponent(saved)}`} className="underline">Open saved watch</Link>
+                : <button type="button" disabled={busy} className={button} onClick={() => save(result)}>Save connection watch</button>}
+              {error && <p role="status">{error}</p>}
+            </div>
+          )}
+          <button type="button" disabled={busy} className={button} onClick={() => {
+            setSaved(''); setError(''); setResult(null);
+          }}>Edit connection</button>
         </>
       )}
     </main>

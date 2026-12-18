@@ -1,25 +1,25 @@
 'use client';
 
-import type { ApiResult, DepartureInput, DeparturePreview } from '@foggy/types';
+import type { ApiResult, DepartureRequest, DeparturePreview } from '@foggy/types';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
+import { emptyCoords, RouteFields, type RouteForm, routeLabel, routeRequest } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
 import { fetchDeparturePreview, fetchHealth, getApiBase } from '@/lib/api';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
 
-interface FormState {
+interface FormState extends RouteForm {
   deadlineDate: string;
   deadlineTime: string;
-  routeMinutes: string;
   parkAndWalkMinutes: string;
   bufferMinutes: string;
   prepMinutes: string;
   fogExtraMinutes: string;
-  routeSource: 'manual' | 'fixture';
 }
 
 const INITIAL_FORM: FormState = {
+  coords: emptyCoords,
   deadlineDate: '2026-12-18',
   deadlineTime: '09:00',
   routeMinutes: '',
@@ -31,6 +31,7 @@ const INITIAL_FORM: FormState = {
 };
 
 const SAMPLE_FORM: FormState = {
+  coords: emptyCoords,
   deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10),
   deadlineTime: DEPARTURE_SAMPLE_INPUT.deadline.slice(11, 16),
   routeMinutes: String(DEPARTURE_SAMPLE_INPUT.routeMinutes),
@@ -76,12 +77,13 @@ export function DepartureScreen() {
     return () => controller.abort();
   }, [apiBase]);
 
-  const updateField = (field: keyof Omit<FormState, 'routeSource'>, value: string) => {
+  const updateField = (field: keyof Omit<FormState, keyof RouteForm>, value: string) => {
     setSampleMismatch(false);
+    setResult(null);
     setForm((prev) => ({
       ...prev,
       [field]: value,
-      routeSource: 'manual',
+      routeSource: prev.routeSource === 'fixture' ? 'manual' : prev.routeSource,
     }));
   };
 
@@ -110,7 +112,12 @@ export function DepartureScreen() {
     setValidationError(null);
     setSampleMismatch(false);
 
-    const routeMinutes = parseWholeMinute(form.routeMinutes);
+    const route = routeRequest(form);
+    if (!route) {
+      setValidationError(form.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter positive whole route minutes.');
+      setResult(null);
+      return;
+    }
     const parkAndWalkMinutes = parseWholeMinute(form.parkAndWalkMinutes);
     const bufferMinutes = parseWholeMinute(form.bufferMinutes);
     const prepMinutes = parseWholeMinute(form.prepMinutes);
@@ -119,8 +126,6 @@ export function DepartureScreen() {
     if (
       !form.deadlineDate ||
       !form.deadlineTime ||
-      routeMinutes === null ||
-      routeMinutes <= 0 ||
       parkAndWalkMinutes === null ||
       bufferMinutes === null ||
       prepMinutes === null ||
@@ -133,10 +138,9 @@ export function DepartureScreen() {
       return;
     }
 
-    const input: DepartureInput = {
+    const input: DepartureRequest = {
       deadline: `${form.deadlineDate}T${form.deadlineTime}:00+05:30`,
-      routeMinutes,
-      routeSource: form.routeSource,
+      ...route,
       parkAndWalkMinutes,
       bufferMinutes,
       prepMinutes,
@@ -188,7 +192,7 @@ export function DepartureScreen() {
           <h1 className="type-editorial">Calculate leave-by and wake-by times.</h1>
           <p className="type-body max-w-[62ch] text-text">
             Computed by <span className="type-data-small">GET /departure/preview</span> in IST
-            (+05:30) from the route estimate and allowances you supply.
+            (+05:30) using the selected route source and your allowances.
           </p>
         </div>
       </header>
@@ -198,12 +202,12 @@ export function DepartureScreen() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="type-data-small text-ink">
               Route source:{' '}
-              {form.routeSource === 'fixture' ? 'Sample inputs (fixture)' : 'Manual entry'}
+              {routeLabel(form.routeSource)}
             </span>
             {!isLiveMode ? (
               <button
                 type="button"
-                onClick={handleLoadSample}
+                disabled={loading} onClick={handleLoadSample}
                 className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-surface px-3 type-small font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Load sample inputs (demo)
@@ -215,7 +219,7 @@ export function DepartureScreen() {
             <StateBlock
               variant="partial"
               title="Demo sample inputs require replay mode."
-              body="The API is running in live mode, which rejects fixture provenance. Enter your own route minutes manually to calculate."
+              body="The API is running in live mode, which rejects fixture provenance. Select manual entry or OSRM."
               action={
                 form.routeSource === 'fixture'
                   ? { label: 'Switch to manual entry', onClick: switchToManualEntry }
@@ -224,7 +228,8 @@ export function DepartureScreen() {
             />
           ) : null}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate>
+            <fieldset disabled={loading} className="min-w-0 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="type-label block">Deadline date (IST)</span>
@@ -247,20 +252,13 @@ export function DepartureScreen() {
               </label>
             </div>
 
+            <RouteFields value={form} estimate={preview?.routeMinutes} onChange={next => {
+              setForm(prev => ({ ...prev, ...next }));
+              setValidationError(null);
+              setSampleMismatch(false);
+              setResult(null);
+            }} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="type-label block">Route estimate (min)</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  placeholder="e.g. 26"
-                  value={form.routeMinutes}
-                  onChange={(e) => updateField('routeMinutes', e.target.value)}
-                  className="min-h-11 w-full rounded-[var(--radius-sm)] border border-line bg-surface px-3 type-data text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                />
-              </label>
 
               <label className="block space-y-1">
                 <span className="type-label block">Walk &amp; parking (min)</span>
@@ -326,6 +324,7 @@ export function DepartureScreen() {
             >
               {loading ? 'Calculating' : 'Calculate departure'}
             </button>
+            </fieldset>
           </form>
         </section>
 
@@ -360,11 +359,11 @@ export function DepartureScreen() {
             <div className="space-y-4 border-t border-b border-line py-4">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="type-data-small text-ink">
-                  Mode: {preview.dataMode === 'live' ? 'Live' : 'Recorded replay'}
+                  Mode: {preview.dataMode === 'live' ? 'Live' : 'Demo'}
                 </span>
                 <span className="type-data-small text-muted">
                   Route source:{' '}
-                  {preview.routeSource === 'fixture' ? 'Sample fixture' : preview.routeSource}
+                  {routeLabel(preview.routeSource)}
                 </span>
               </div>
 

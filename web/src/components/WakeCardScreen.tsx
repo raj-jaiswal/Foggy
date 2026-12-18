@@ -4,6 +4,8 @@ import type { DepartureWatch, StorageMode } from '@foggy/types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { routeLabel } from '@/components/RouteFields';
+import { WatchRecheck } from '@/components/WatchRecheck';
 import { WakeHistory } from '@/components/WakeHistory';
 import { StateBlock } from '@/components/StateBlock';
 import { getApiBase } from '@/lib/api';
@@ -297,6 +299,7 @@ export function WakeCardScreen() {
                   (assumed: {String(watch.plan.visibilityAtDeparture.assumed)})
                 </p>
                 <p className="type-data-small">
+                  Route source: {routeLabel(watch.plan.routeSource)}.
                   Free-flow route: {watch.plan.freeFlowSeconds} s → {watch.plan.baseMinutes} min
                   base ({watch.plan.mode} ×{watch.plan.modeMultiplier}) →{' '}
                   {watch.plan.travelMinutes} min travel
@@ -304,6 +307,7 @@ export function WakeCardScreen() {
               </div>
             </section>
           </div>
+          <WatchRecheck watch={watch} update={next => { if (next.kind === 'departure') setWatch(next); }} />
           <WakeHistory entries={watch.fixtureHistory} />
         </>
       ) : null}

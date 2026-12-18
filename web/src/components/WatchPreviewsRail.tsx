@@ -15,7 +15,7 @@ import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
 export interface WatchPreviewsRailProps {
   apiBase: string;
   dataMode: 'fixtures' | 'live' | null;
-  place: { lat: number; lng: number; label: string };
+  place: { lat: number; lng: number; label: string; cpcbCity: string };
 }
 
 interface RowState<T> {
@@ -244,7 +244,7 @@ export function WatchPreviewsRail({
                 : 'Open'}
           </span>
         </Link>
-        <Link href="/air/" className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
+        <Link href={`/air/?city=${encodeURIComponent(place.cpcbCity)}`} className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
           View air stations
         </Link>
       </div>

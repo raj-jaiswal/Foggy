@@ -363,7 +363,7 @@ export function ConnectionSetupScreen() {
               <div className="space-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4">
                 <p className="type-label text-safe">Saved to this device</p>
                 <p className="type-small text-text">
-                  Saved {savedOutcome.watch.verdict.fixtureCase} snapshot. No reminders or sync
+                  Saved {savedOutcome.watch.verdict.source === 'railradar' ? 'RailRadar' : savedOutcome.watch.verdict.fixtureCase} snapshot. No reminders or sync
                   are enabled.
                 </p>
                 {savedOutcome.storageMode === 'memory' ? (

@@ -5,8 +5,9 @@ import type { WatchStore } from '../storage/watchStore.ts';
 import { defaults, parseSettings } from '../core/settings.ts';
 import type { SettingsResponse, ClearWatchesResponse } from '../../packages/types/index.ts';
 import { alternatives, wakeHistory } from '../fixtures/watchDetails.ts';
-import { calculateWake } from '../core/wake.ts';
-import { departureFixture } from '../fixtures/departure.ts';
+import { coordinates, routeUnavailable } from '../adapters/osrm.ts';
+import { departurePlan, watchAction } from './watchActions.ts';
+import { liveConnection } from './liveConnection.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
 
 export interface ApiEvent {
@@ -90,9 +91,13 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
         return error(400,'BAD_INPUT','Supply a random UUID v4 requestId for this save.');
       }
       const {requestId,...inputs} = payload;
-      const replay = (saved: SavedWatch) => isDeepStrictEqual(saved.inputs,inputs)
+      const replay = (saved: SavedWatch) => {
+        const first = saved.history?.find(h=>h.action === 'switch');
+        const original = first && 'fromService' in first ? {...saved.inputs,train2Id:first.fromService} : saved.inputs;
+        return isDeepStrictEqual(original,inputs)
         ? respond(200,{ok:true,dataMode:snapshotMode(saved),storageMode,watch:saved})
         : error(409,'REQUEST_ID_CONFLICT','This request ID was already used with different watch inputs.');
+      };
       const rejected = async (status: number, code: string, message: string) => {
         const previous = await store.findRequest(partition,requestId);
         return previous ? replay(previous) : error(status,code,message);
@@ -103,15 +108,34 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
       let watch: SavedWatch;
       if ('kind' in inputs) {
         const allowed = ['kind','routeId','deadline','mode','parkAndWalkMinutes','bufferMinutes','prepMinutes'];
+        if (inputs.routeSource === 'manual') allowed.push('routeSource','routeMinutes');
+        if (inputs.routeSource === 'osrm') allowed.push('routeSource','originLat','originLng','destLat','destLng');
         if (inputs.kind !== 'departure' || Object.keys(inputs).some(k => !allowed.includes(k)) || typeof inputs.deadline !== 'string' ||
             typeof inputs.mode !== 'string' || typeof inputs.routeId !== 'string') {
           return await rejected(400,'BAD_INPUT','Supply Departure fixture inputs without travel or fog overrides.');
         }
-        const plan = mode === 'fixtures' ? calculateWake(inputs,departureFixture(ms)) : null;
+        if (inputs.routeSource) {
+          if (inputs.routeId !== inputs.routeSource ||
+            (inputs.routeSource === 'manual' && (!Number.isSafeInteger(inputs.routeMinutes) || inputs.routeMinutes <= 0)) ||
+            (inputs.routeSource === 'osrm' && !coordinates(inputs))) {
+            return await rejected(400,'BAD_INPUT','Invalid route source, minutes or coordinates.');
+          }
+          const previous = await store.findRequest(partition,requestId);
+          if (previous) return replay(previous);
+        }
+        const plan = mode === 'fixtures' ? await departurePlan(inputs,ms) : null;
+        if (!plan && mode === 'fixtures' && inputs.routeSource === 'osrm') {
+          return await rejected(422,'ROUTE_UNAVAILABLE',routeUnavailable);
+        }
         if (!plan) return await rejected(422,'CANNOT_EVALUATE','No supported Departure plan. Watch was not saved.');
         watch = {id,kind:'departure',createdAt,inputs,plan,fixtureHistory:wakeHistory(ms,plan.wakeBy)};
       } else {
-        const evaluation = evaluationResponse(JSON.stringify(inputs),mode);
+        if (mode === 'live') {
+          const previous = await store.findRequest(partition,requestId);
+          if (previous) return replay(previous);
+        }
+        const evaluation = mode === 'live' && !inputs.train1Id?.toString().startsWith('DEMO-')
+          ? await liveConnection(JSON.stringify(inputs)) : evaluationResponse(JSON.stringify(inputs),mode);
         if (!evaluation.ok) return await rejected(400,evaluation.error.code,evaluation.error.message);
         if (evaluation.source === 'unavailable' || evaluation.verdict === 'unknown') {
           return await rejected(422,'CANNOT_EVALUATE','No verified verdict. Watch was not saved.');
@@ -133,6 +157,15 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
     const id = event.pathParameters?.id ?? '';
     const watch = /^\d{13}-\d{6}-[a-f0-9-]{36}$/.test(id) ? await store.read(partition,id) : undefined;
     if (!watch) return error(404,'NOT_FOUND','Watch not found.');
+    if (event.routeKey.startsWith('POST ')) {
+      const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : event.body;
+      const {status,result} = await watchAction(store,partition,watch,event.routeKey.endsWith('/switch'),body);
+      const response = respond(status,result);
+      if (!result.ok && result.error.retryAfterSeconds) {
+        Object.assign(response.headers,{'retry-after':String(result.error.retryAfterSeconds)});
+      }
+      return response;
+    }
     return respond(200,{ok:true,dataMode:snapshotMode(watch),storageMode,watch,
       ...(watch.kind === 'connection' ? {alternatives:alternatives(watch)} : {}),
     });

@@ -3,6 +3,7 @@ import type { WatchStore } from '../storage/watchStore.ts';
 import { type ApiEvent, watchResponse } from './watches.ts';
 import { liveConnection } from './liveConnection.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
+import { cpcbStations } from '../adapters/cpcb.ts';
 import { airStations } from '../fixtures/airStations.ts';
 import type { StationData } from '../../packages/types/index.ts';
 import { airWindowResponse } from './airWindow.ts';
@@ -44,6 +45,7 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     return json(200,{ok:true,dataMode,storageMode:store.mode});
   }
   if (['POST /watches','GET /watches','GET /watches/{id}', 'DELETE /watches',
+    'POST /watches/{id}/switch','POST /watches/{id}/recheck',
     'GET /settings','PUT /settings','DELETE /settings'].includes(event.routeKey)) {
     return watchResponse(event,store,dataMode);
   }
@@ -56,14 +58,19 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     return json(200, connectionResponse(event.queryStringParameters, dataMode));
   }
   if (event.routeKey === 'GET /departure/preview') {
-    const result = departureResponse(event.queryStringParameters, dataMode);
-    return json(result.ok ? 200 : 400, result);
+    const result = await departureResponse(event.queryStringParameters, dataMode);
+    return json(result.ok ? 200 : result.error.code === 'ROUTE_UNAVAILABLE' ? 422 : 400, result);
   }
   if (event.routeKey === 'GET /air/stations') {
     const id = event.queryStringParameters?.id;
-    const stations = dataMode === 'fixtures' ? airStations(Date.now()) : [];
+    const city = event.queryStringParameters?.city?.trim() || 'Patna';
+    const {stations,reason} = dataMode === 'fixtures'
+      ? {stations:airStations(Date.now()),reason:undefined} : await cpcbStations(city);
     return json<StationData>(200, {
-      ok:true, dataMode, source:dataMode === 'fixtures' ? 'synthetic fixture' : 'unavailable',
+      ok:true, dataMode, source:dataMode === 'fixtures' ? 'synthetic fixture' : stations.length ? 'CPCB' : 'unavailable',
+      reason,
+      message:reason && reason !== 'missing_key'
+        ? `Station-level data is unavailable for ${city}.` : undefined,
       stations:id === undefined ? stations : stations.filter(s => s.id === id),
     });
   }

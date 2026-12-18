@@ -1,12 +1,12 @@
 import { nextDemoDeadline } from '../../../packages/types/demoDeadline';
 import type {
   ConnectionEvaluationRequest,
-  DepartureInput,
+  DepartureRequest,
   DepartureWatchInput,
 } from '@foggy/types';
 
 /** Shared sample inputs for Departure preview so Today and /departure/ cannot drift. */
-export const DEPARTURE_SAMPLE_INPUT: DepartureInput = {
+export const DEPARTURE_SAMPLE_INPUT: DepartureRequest & { routeSource: 'fixture' } = {
   deadline: '2026-12-18T09:00:00+05:30',
   routeMinutes: 26,
   routeSource: 'fixture',

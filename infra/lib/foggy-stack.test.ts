@@ -6,8 +6,8 @@ import { FoggyStack } from './foggy-stack.ts';
 test('fixture stack exposes health and fog routes and keeps a private site origin', () => {
   const app = new App({ outdir: 'cdk.out/test' });
   const template = Template.fromStack(new FoggyStack(app));
-  template.resourceCountIs('AWS::ApiGatewayV2::Route', 14);
-  for (const RouteKey of ['GET /air/stations','GET /watches','GET /watches/{id}','POST /watches',
+  template.resourceCountIs('AWS::ApiGatewayV2::Route', 16);
+  for (const RouteKey of ['POST /watches/{id}/switch','POST /watches/{id}/recheck','GET /air/stations','GET /watches','GET /watches/{id}','POST /watches',
     'DELETE /watches','GET /settings','PUT /settings','DELETE /settings']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey });
   }

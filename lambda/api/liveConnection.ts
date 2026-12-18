@@ -11,7 +11,7 @@ function unknown(verdictLine:string) {
   } as const;
 }
 
-export async function liveConnection(body:string | undefined): Promise<ApiResult<ConnectionEvaluation>> {
+export async function liveConnection(body:string | undefined, refresh = false): Promise<ApiResult<ConnectionEvaluation>> {
   let request:unknown;
   try {
     request = JSON.parse(body ?? '');
@@ -30,7 +30,7 @@ export async function liveConnection(body:string | undefined): Promise<ApiResult
   const lookup = await railRadar.resolvePair({
     incoming:{id:train1Id}, onward:{id:train2Id}, transferDate:serviceDate, interchange,
     nextDay:false, walkMinutes, boardingBufferMinutes:boardingBuffer,
-  });
+  },refresh);
   if ('unconfirmed' in lookup) {
     return unknown(`Train ${lookup.unconfirmed} could not be confirmed at ${interchange} for ${serviceDate}.`);
   }

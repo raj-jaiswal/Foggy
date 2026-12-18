@@ -3,8 +3,9 @@
 import type { DepartureWatch, StorageMode, WakePlan } from '@foggy/types';
 import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
+import { emptyCoords, RouteFields, type RouteForm, routeLabel, routeRequest } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
-import { getApiBase } from '@/lib/api';
+import { fetchDeparturePreview, getApiBase } from '@/lib/api';
 import { DEPARTURE_WATCH_DEFAULTS } from '@/lib/demoInputs';
 import { createWatch, describeWatchError } from '@/lib/watchApi';
 
@@ -35,6 +36,9 @@ export function DepartureSetupScreen() {
   const [prepInput, setPrepInput] = useState(
     String(DEPARTURE_WATCH_DEFAULTS.prepMinutes ?? 45),
   );
+  const [routing, setRouting] = useState(false);
+  const [routeForm, setRouteForm] = useState<RouteForm>({routeSource:'manual',routeMinutes:'26',coords:emptyCoords});
+  const [estimate, setEstimate] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [savedOutcome, setSavedOutcome] = useState<{
@@ -52,12 +56,34 @@ export function DepartureSetupScreen() {
     setSaveError(null);
   };
 
+  const checkRoute = async () => {
+    const route = routeRequest(routeForm);
+    clearOutcome();
+    setEstimate(undefined);
+    if (route?.routeSource !== 'osrm') {
+      setValidationError('Enter both valid coordinate pairs.');
+      return;
+    }
+    setRouting(true);
+    const result = await fetchDeparturePreview({
+      ...route, deadline: DEPARTURE_WATCH_DEFAULTS.deadline, bufferMinutes: 0, prepMinutes: 0,
+    });
+    setRouting(false);
+    if (result.ok) setEstimate(result.routeMinutes);
+    else setValidationError(result.error.message);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saveInFlight.current || saving) {
       return;
     }
 
+    const route = routeRequest(routeForm);
+    if (!route || route.routeSource === 'fixture') {
+      setValidationError(routeForm.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter positive whole route minutes.');
+      return;
+    }
     const parkAndWalkMinutes = parseWholeMinute(walkInput);
     const bufferMinutes = parseWholeMinute(bufferInput);
     const prepMinutes = parseWholeMinute(prepInput);
@@ -89,7 +115,8 @@ export function DepartureSetupScreen() {
     try {
       outcome = await createWatch({
         kind: 'departure',
-        routeId: DEPARTURE_WATCH_DEFAULTS.routeId,
+        ...(route.routeSource === 'osrm' ? route : {routeSource:'manual' as const,routeMinutes:route.routeMinutes}),
+        routeId: route.routeSource,
         deadline: DEPARTURE_WATCH_DEFAULTS.deadline,
         mode,
         parkAndWalkMinutes,
@@ -102,6 +129,7 @@ export function DepartureSetupScreen() {
     }
 
     if (outcome.response.ok && outcome.response.watch.kind === 'departure') {
+      setEstimate(outcome.response.watch.plan.estimateMinutes);
       setSavedOutcome({
         watch: outcome.response.watch,
         storageMode: outcome.response.storageMode,
@@ -117,6 +145,11 @@ export function DepartureSetupScreen() {
       return;
     }
 
+    if (outcome.response.error.code === 'ROUTE_UNAVAILABLE') {
+      setEstimate(undefined);
+      setValidationError(outcome.response.error.message);
+      return;
+    }
     const unconfirmed =
       outcome.status === 503 ||
       outcome.response.error.code === 'NETWORK_ERROR' ||
@@ -156,7 +189,7 @@ export function DepartureSetupScreen() {
 
         <div className="space-y-2">
           <p className="type-label">S8 · Departure setup · Synthetic demo</p>
-          <h1 className="type-editorial">Save a synthetic departure wake card.</h1>
+          <h1 className="type-editorial">Plan a departure wake card.</h1>
           <p className="type-small text-muted">
             Wake and leave times are calculated by the API after saving. Nothing is calculated in
             the browser, and no email or alarm is scheduled.
@@ -167,16 +200,28 @@ export function DepartureSetupScreen() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <section aria-label="Departure setup inputs" className="space-y-5 lg:col-span-7">
           <div className="space-y-1 border-t border-b border-line py-3">
-            <p className="type-label">Fixed synthetic route &amp; deadline</p>
-            <p className="type-data text-ink">
-              Route: {DEPARTURE_WATCH_DEFAULTS.routeId} · Deadline: next 09:00 IST
-            </p>
+            <p className="type-label">Deadline &middot; next 09:00 IST</p>
             <p className="type-small text-muted">
-              Synthetic fixture only (no live map routing or weather provider call).
+              The 26-minute manual value is an editable example. The API applies travel mode and synthetic fog
+              to the selected driving time. Saved cards use demo weather only.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate>
+            <fieldset disabled={saving || routing} className="min-w-0 space-y-5">
+            <RouteFields value={routeForm} estimate={estimate} onChange={next => {
+              setRouteForm(next);
+              setEstimate(undefined);
+              clearOutcome();
+            }} />
+            {routeForm.routeSource === 'osrm' && (
+              <div className="space-y-2">
+                <button type="button" onClick={checkRoute} className="type-body min-h-11 underline underline-offset-4">
+                  {routing ? 'Getting driving time...' : 'Get OSRM estimate'}
+                </button>
+                <p className="type-small">Saving includes these coordinates in your device's watch.</p>
+              </div>
+            )}
             <fieldset className="space-y-2 border-0 p-0">
               <legend className="type-label">Travel mode</legend>
               <div className="grid grid-cols-3 gap-2">
@@ -258,7 +303,7 @@ export function DepartureSetupScreen() {
             </div>
 
             {validationError ? (
-              <StateBlock variant="error" title="Invalid allowances." body={validationError} />
+              <StateBlock variant="error" title="Check departure inputs." body={validationError} />
             ) : null}
 
             <button
@@ -269,6 +314,7 @@ export function DepartureSetupScreen() {
             >
               {saving ? 'Saving departure watch…' : 'Save departure watch'}
             </button>
+            </fieldset>
           </form>
         </section>
 
@@ -285,7 +331,7 @@ export function DepartureSetupScreen() {
             <div className="space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">
               <p className="type-label text-safe">Saved to this device</p>
               <p className="type-small text-text">
-                Departure wake card calculated and saved for this browser only.
+                Route source: {routeLabel(savedOutcome.watch.plan.routeSource)} &middot; {savedOutcome.watch.plan.estimateMinutes} min before adjustments.
               </p>
               {savedOutcome.storageMode === 'memory' ? (
                 <p className="type-small text-muted">

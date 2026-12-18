@@ -5,7 +5,7 @@ import type {
   ConnectionEvaluation,
   ConnectionEvaluationRequest,
   ConnectionPreview,
-  DepartureInput,
+  DepartureRequest,
   DeparturePreview,
   FogCurve,
 } from '@foggy/types';
@@ -61,13 +61,14 @@ async function fetchApiJson<T>(
   }
 }
 
-export async function fetchStations(id: string | undefined, signal: AbortSignal): Promise<ApiResult<StationData>> {
+export async function fetchStations(city: string, id: string | undefined, signal: AbortSignal): Promise<ApiResult<StationData>> {
   const base = getApiBase();
   if (!base) return { ok: false, error: {
     code: 'API_NOT_CONFIGURED', message: 'API base URL is not configured.', retryable: false,
   } };
-  const query = id === undefined ? '' : `?id=${encodeURIComponent(id)}`;
-  return fetchApiJson<StationData>(`${base}/air/stations${query}`, 'STATIONS_UNAVAILABLE', signal);
+  const query = new URLSearchParams({city});
+  if (id !== undefined) query.set('id', id);
+  return fetchApiJson<StationData>(`${base}/air/stations?${query}`, 'STATIONS_UNAVAILABLE', signal);
 }
 
 /** Fetch the 48-hour visibility curve from GET /fog/curve using the configured API base. */
@@ -94,7 +95,7 @@ export async function fetchFogCurve(
 
 /** Fetch leave-by and wake-by times from GET /departure/preview without local math. */
 export async function fetchDeparturePreview(
-  input: DepartureInput,
+  input: DepartureRequest,
   signal?: AbortSignal,
 ): Promise<ApiResult<DeparturePreview>> {
   const base = getApiBase();
@@ -111,7 +112,10 @@ export async function fetchDeparturePreview(
 
   const params = new URLSearchParams({
     deadline: input.deadline,
-    routeMinutes: String(input.routeMinutes),
+    ...(input.routeSource === 'osrm' ? {
+      originLat: String(input.originLat), originLng: String(input.originLng),
+      destLat: String(input.destLat), destLng: String(input.destLng),
+    } : { routeMinutes: String(input.routeMinutes) }),
     routeSource: input.routeSource,
     bufferMinutes: String(input.bufferMinutes),
     prepMinutes: String(input.prepMinutes),

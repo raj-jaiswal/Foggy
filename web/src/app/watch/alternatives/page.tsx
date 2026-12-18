@@ -2,26 +2,50 @@
 
 import type { RailOption, WatchResponse } from '@foggy/types';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { formatIstDateTime } from '@/lib/forecastText';
-import { getWatch } from '@/lib/watchApi';
+import { fetchWatchJson, getWatch } from '@/lib/watchApi';
 
-function Option({ option }: { option: RailOption }) {
+type SwitchProps = { busy:boolean; choose:(train:string)=>void };
+
+function Option({ option, busy, choose }: SwitchProps & { option: RailOption }) {
   return (
     <article className="space-y-2 py-4">
       <p className="type-label">Synthetic &middot; {option.service}</p>
       {option.cancelled && <strong className="text-blocked">Cancelled</strong>}
       <p className="type-h3">Arrival {formatIstDateTime(option.arrival)}</p>
       <p className="type-data-small">Departure {formatIstDateTime(option.departure)}</p>
-      <p className="type-body">{option.deltaMinutes} min later than the saved schedule</p>
+      <p className="type-body">Arrival difference from saved schedule: {option.deltaMinutes} min</p>
+      <button type="button" disabled={busy || option.cancelled} onClick={() => choose(option.service)}
+        className="min-h-11 rounded-sm bg-accent px-4 font-semibold text-white disabled:opacity-50">Switch to this</button>
     </article>
   );
 }
 
 function Choices({ id }: { id: string }) {
+  const router = useRouter();
+  const pending = useRef(false);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  const [train,setTrain] = useState('');
+  async function choose(train2Id:string) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setMessage('');
+    const {response} = await fetchWatchJson<WatchResponse>(`/watches/${encodeURIComponent(id)}/switch`,
+      {method:'POST',body:JSON.stringify({train2Id})});
+    if (response.ok) {
+      router.replace(`/watch/saved/?id=${encodeURIComponent(id)}`);
+      return;
+    }
+    setMessage(response.error.message);
+    pending.current = false;
+    setBusy(false);
+  }
   const [result, setResult] = useState<WatchResponse | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -45,7 +69,17 @@ function Choices({ id }: { id: string }) {
   return (
     <>
       <Link href={`/watch/saved/?id=${encodeURIComponent(id)}`} className="type-small underline underline-offset-4">Open saved connection</Link>
-      {alternatives ? (
+      <p role="status" className="type-body">{busy ? 'Checking replacement...' : message}</p>
+      {watch.verdict.source === 'railradar' ? (
+        <form className="space-y-4" onSubmit={e=>{e.preventDefault();choose(train);}}>
+          <p>RailRadar will check the replacement at {leg.fromCode} for the saved destination {leg.toCode}. Seat availability is unverified.</p>
+          <label className="type-small block">Replacement onward train
+            <input required pattern="[0-9]{5,6}" inputMode="numeric" className="type-data block min-h-12 w-full border border-line px-3"
+              value={train} onChange={e=>setTrain(e.target.value)} />
+          </label>
+          <button type="submit" disabled={busy} className="min-h-11 rounded-sm bg-accent px-4 text-white">Switch to this</button>
+        </form>
+      ) : alternatives ? (
         <>
           <div className="space-y-2">
             <p className="type-label text-accent">Synthetic timetable &middot; {leg.fromCode} to {leg.toCode}</p>
@@ -54,12 +88,12 @@ function Choices({ id }: { id: string }) {
           </div>
           <section className="rounded-card border border-line bg-surface px-4 pt-4">
             <h2 className="type-h2">Recommended</h2>
-            <Option option={alternatives.recommendation} />
+            <Option busy={busy} choose={choose} option={alternatives.recommendation} />
           </section>
           <section>
             <h2 className="type-h2">Other services</h2>
             <div className="divide-y divide-line">
-              {alternatives.others.map(option => <Option key={option.service} option={option} />)}
+              {alternatives.others.map(option => <Option busy={busy} choose={choose} key={option.service} option={option} />)}
             </div>
           </section>
         </>

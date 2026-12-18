@@ -61,6 +61,9 @@ export class FoggyStack extends Stack {
       methods: [gateway.HttpMethod.GET, gateway.HttpMethod.POST, gateway.HttpMethod.DELETE],
       integration,
     });
+    for (const action of ['switch','recheck']) {
+      api.addRoutes({path:`/watches/{id}/${action}`, methods:[gateway.HttpMethod.POST], integration});
+    }
     api.addRoutes({
       path: '/watches/{id}',
       methods: [gateway.HttpMethod.GET],

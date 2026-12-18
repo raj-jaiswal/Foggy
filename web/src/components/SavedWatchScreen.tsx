@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ConnectionVerdictView } from '@/components/ConnectionVerdictView';
+import { WatchRecheck } from '@/components/WatchRecheck';
+import { LiveVerdict } from '@/components/LiveConnectionScreen';
 import { StateBlock } from '@/components/StateBlock';
 import { getApiBase } from '@/lib/api';
 import { describeWatchError, getWatch } from '@/lib/watchApi';
@@ -175,13 +177,15 @@ export function SavedWatchScreen() {
         <>
           <Link href={`/watch/alternatives/?id=${encodeURIComponent(watch.id)}`}
             className="type-body inline-flex min-h-11 items-center underline underline-offset-4">
-            View synthetic alternatives
+            {watch.verdict.source === 'railradar' ? 'Switch onward train' : 'View synthetic alternatives'}
           </Link>
-          <ConnectionVerdictView
+          <WatchRecheck watch={watch} update={next => { if (next.kind === 'connection') setWatch(next); }} />
+          {watch.verdict.source === 'railradar' ? <LiveVerdict result={watch.verdict} /> : <ConnectionVerdictView
             evaluated={watch.verdict}
+            showFixtureCase={!watch.history?.some(entry => entry.action === 'switch')}
             savedAt={watch.createdAt}
             storageMode={storageMode ?? undefined}
-          />
+          />}
         </>
       ) : null}
     </main>

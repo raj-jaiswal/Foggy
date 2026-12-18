@@ -7,6 +7,7 @@ export interface WatchStore {
   deleteSettings(partition: string): Promise<void>;
   countWatches(partition: string): Promise<number>;
   clearWatches(partition: string, expected?: number): Promise<number | null>;
+  replace(partition:string, before:SavedWatch, after:SavedWatch): Promise<boolean>;
   findRequest(partition: string, requestId: string): Promise<SavedWatch | undefined>;
   createOrReturn(partition: string, requestId: string, watch: SavedWatch): Promise<SavedWatch>;
   list(partition: string, limit: number): Promise<SavedWatch[]>;
@@ -47,15 +48,23 @@ export class MemoryWatchStore implements WatchStore {
     return count;
   }
 
+  async replace(partition:string, before:SavedWatch, after:SavedWatch) {
+    const watches = this.devices.get(partition);
+    if (!watches || before.id !== after.id || JSON.stringify(watches.get(before.id)) !== JSON.stringify(before)) return false;
+    watches.set(before.id, structuredClone(after));
+    return true;
+  }
+
   async findRequest(partition: string, requestId: string) {
-    return structuredClone(this.intents.get(`${partition}:${requestId}`));
+    const original = this.intents.get(`${partition}:${requestId}`);
+    return original && this.read(partition,original.id);
   }
 
   async createOrReturn(partition: string, requestId: string, watch: SavedWatch) {
     // No await between checking the intent and publishing both entries.
     const intent = `${partition}:${requestId}`;
     const existing = this.intents.get(intent);
-    if (existing) return structuredClone(existing);
+    if (existing) return structuredClone(this.devices.get(partition)?.get(existing.id) ?? existing);
     const items = this.devices.get(partition) ?? new Map<string, SavedWatch>();
     if (items.has(watch.id)) throw Error('Duplicate watch');
     const snapshot = structuredClone(watch);

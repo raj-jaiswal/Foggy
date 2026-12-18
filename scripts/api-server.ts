@@ -24,13 +24,13 @@ export const server = createServer(async (req, res) => {
 
   const url = new URL(base + req.url);
   let body = '';
-  const match = /^\/watches\/([^/]+)$/.exec(url.pathname);
+  const match = /^\/watches\/([^/]+)(?:\/(switch|recheck))?$/.exec(url.pathname);
   const watches = url.pathname === '/watches';
   const settings = url.pathname === '/settings';
   if (settings || watches || match || url.pathname === '/connection/evaluate') {
     const method = req.headers['access-control-request-method'];
     if (req.method === 'OPTIONS' && req.headers.origin === origin &&
-        ((method === 'POST' && !match && !settings) || (method === 'GET' && (settings || watches || match)) ||
+        ((method === 'POST' && (!match || match[2]) && !settings) || (method === 'GET' && (settings || watches || (match && !match[2]))) ||
          (method === 'PUT' && settings) || (method === 'DELETE' && (watches || settings)))) {
       res.writeHead(204, {
         'Access-Control-Allow-Methods': method,
@@ -60,7 +60,7 @@ export const server = createServer(async (req, res) => {
     headers: { 'x-device-id': typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'] : undefined },
     pathParameters: match ? { id:match[1] } : undefined,
     body,
-    routeKey: `${req.method} ${match ? "/watches/{id}" : url.pathname}`,
+    routeKey: `${req.method} ${match ? `/watches/{id}${match[2] ? `/${match[2]}` : ''}` : url.pathname}`,
     queryStringParameters: Object.fromEntries(url.searchParams),
   }, store);
   res.writeHead(result.statusCode, result.headers).end(result.body);

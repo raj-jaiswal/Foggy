@@ -207,7 +207,7 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
                 <div className="min-w-0">
                   <p className="type-label">
                     {watch.inputs.train1Id} → {watch.inputs.train2Id} at {watch.inputs.interchange}{' '}
-                    · {watch.verdict.fixtureCase}
+                    · {watch.verdict.source === 'railradar' ? 'RailRadar' : watch.verdict.fixtureCase}
                   </p>
                   <p className="type-h3 truncate">{watch.verdict.verdictLine}</p>
                   <p className="type-data-small truncate">

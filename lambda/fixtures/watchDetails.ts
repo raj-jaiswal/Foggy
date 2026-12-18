@@ -3,7 +3,8 @@ import type { Alternatives, WakeRecheck } from '../../packages/types/fixtureView
 import { syntheticRailCases } from './railCases.ts';
 
 const route = syntheticRailCases.safe;
-const services = [
+export const services = [
+  route.onward,
   {id:'DEMO-D', scheduledDeparture:'2026-12-18T10:10+05:30', scheduledArrival:'2026-12-18T14:05+05:30', cancelled:false},
   ...route.backups,
   {id:'DEMO-C', scheduledDeparture:'2026-12-18T09:25+05:30', scheduledArrival:'2026-12-18T13:30+05:30', cancelled:true},
@@ -12,10 +13,10 @@ const services = [
 /** Compare only the saved synthetic route and date. Cancelled rows are informational. */
 export function alternatives(watch: ConnectionWatch): Alternatives | null {
   const {leg1,leg2,walkMinutes,boardingBuffer} = watch.verdict;
-  if (leg2.fromCode !== route.interchange || leg2.toCode !== route.destination ||
+  if (watch.verdict.source !== 'synthetic fixture' || leg2.fromCode !== route.interchange || leg2.toCode !== route.destination ||
       watch.inputs.serviceDate !== route.transferDate || !leg1.expectedArrival) return null;
   const ready = Date.parse(leg1.expectedArrival) + (walkMinutes + boardingBuffer) * 60000;
-  const options = services.filter(s => Date.parse(s.scheduledDeparture) >= ready)
+  const options = services.filter(s => s.id !== leg2.trainNumber && Date.parse(s.scheduledDeparture) >= ready)
     .map(s => ({
       service:s.id, departure:s.scheduledDeparture, arrival:s.scheduledArrival, cancelled:s.cancelled,
       deltaMinutes:(Date.parse(s.scheduledArrival) - Date.parse(leg2.scheduledArrival)) / 60000,

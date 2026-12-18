@@ -20,12 +20,15 @@ function decode(item: Item, partition: string) {
     throw Error('Invalid watch record');
   }
   if (watch.kind === 'connection') {
-    if ('kind' in watch.inputs || watch.verdict?.source !== 'synthetic fixture' ||
-        watch.verdict.dataMode !== 'fixtures' || watch.verdict.id !== watch.id ||
+    const verdict = watch.verdict;
+    const valid = (verdict?.source === 'synthetic fixture' && verdict.dataMode === 'fixtures') ||
+      (verdict?.source === 'railradar' && verdict.dataMode === 'live' && verdict.provider === 'RailRadar');
+    if ('kind' in watch.inputs || !valid || watch.verdict.id !== watch.id ||
         watch.verdict.kind !== 'connection') throw Error('Invalid connection record');
   } else if (watch.kind === 'departure') {
     if (watch.inputs.kind !== 'departure' || watch.plan?.source !== 'synthetic fixture' ||
-        watch.plan.dataMode !== 'fixtures' || watch.plan.routeSource !== 'fixture' ||
+        watch.plan.dataMode !== 'fixtures' || watch.plan.routeSource !== (watch.inputs.routeSource ?? 'fixture') ||
+        !['manual','osrm','fixture'].includes(watch.plan.routeSource) ||
         watch.plan.visibilityAtDeparture?.source !== 'fixture' ||
         !Number.isFinite(Date.parse(watch.plan.leaveBy)) || !Number.isFinite(Date.parse(watch.plan.wakeBy))) {
       throw Error('Invalid departure record');
@@ -141,6 +144,21 @@ export class DynamoWatchStore implements WatchStore {
         if (attempt >= 4) throw error;
         await new Promise(resolve => setTimeout(resolve, 25 * 2 ** attempt));
       }
+    }
+  }
+
+  async replace(partition:string, before:SavedWatch, after:SavedWatch) {
+    if (before.id !== after.id) return false;
+    try {
+      await this.send(new TransactWriteItemsCommand({TransactItems:[{Put:{
+        TableName:this.table, Item:{...key(partition,before.id),snapshot:{S:JSON.stringify(after)}},
+        ConditionExpression:'#snapshot = :before', ExpressionAttributeNames:{'#snapshot':'snapshot'},
+        ExpressionAttributeValues:{':before':{S:JSON.stringify(before)}},
+      }}]}));
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TransactionCanceledException') return false;
+      throw error;
     }
   }
 

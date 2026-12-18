@@ -29,13 +29,14 @@ export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast
     const travelMinutes = Math.round(baseMinutes * fog.multiplier);
     const fogExtraMinutes = travelMinutes - baseMinutes;
     const timing = previewDeparture({
-      deadline, routeMinutes:baseMinutes, routeSource:'fixture', fogExtraMinutes,
+      deadline, routeMinutes:baseMinutes, routeSource:input.routeSource ?? 'fixture', fogExtraMinutes,
       bufferMinutes, parkAndWalkMinutes, prepMinutes,
     });
     if (!timing || timing.leaveBy.slice(0,13) !== validAt.slice(0,13) ||
         Date.parse(timing.wakeBy) < Date.parse(asOf) || (best && best.leaveBy <= timing.leaveBy)) continue;
     best = {
       ...timing, mode, freeFlowSeconds, baseMinutes, travelMinutes, modeMultiplier,
+      ...(input.routeSource ? {estimateMinutes:freeFlowSeconds/60} : {}),
       fogMultiplier:fog.multiplier, fogBand:fog.band, source:'synthetic fixture',
       computedAt:asOf, dataMode:'fixtures', previousWakeBy:null, deltaMinutes:null,
       visibilityAtDeparture:{value:meters, validAt, fetchedAt:asOf, source:'fixture',
