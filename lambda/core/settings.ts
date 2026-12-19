@@ -4,6 +4,12 @@ export const defaults: DeviceSettings = {
   alertThresholdMeters: 1000, quietHoursStart: '22:00', quietHoursEnd: '06:00', defaultPrepMinutes: 45,
 };
 
+export function inQuietHours(settings:DeviceSettings, now:number) {
+  const local = new Date(now + 330 * 60000).toISOString().slice(11,16);
+  const {quietHoursStart:start,quietHoursEnd:end}=settings;
+  return start <= end ? local >= start && local < end : local >= start || local < end;
+}
+
 function validTime(value: unknown) {
   return typeof value === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
 }

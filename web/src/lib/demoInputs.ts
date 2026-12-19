@@ -7,7 +7,7 @@ import type {
 
 /** Shared sample inputs for Departure preview so Today and /departure/ cannot drift. */
 export const DEPARTURE_SAMPLE_INPUT: DepartureRequest & { routeSource: 'fixture' } = {
-  deadline: '2026-12-18T09:00:00+05:30',
+  get deadline() { return nextDemoDeadline(Date.now()); },
   routeMinutes: 26,
   routeSource: 'fixture',
   parkAndWalkMinutes: 5,

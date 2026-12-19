@@ -38,12 +38,12 @@ function parseDelayMinutes(raw: string): number | null {
 }
 
 /** Render the Connection preview as a spacious winter railway timetable. */
-export function ConnectionScreen() {
+export function ConnectionScreen({ initialPreview }: { initialPreview: ApiResult<ConnectionPreviewPayload> }) {
   const [delayInput, setDelayInput] = useState('0');
   const [activeDelay, setActiveDelay] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [result, setResult] = useState<ApiResult<ConnectionPreviewPayload> | null>(null);
+  const [result, setResult] = useState<ApiResult<ConnectionPreviewPayload> | null>(initialPreview);
   const delayInputRef = useRef<HTMLInputElement>(null);
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -64,7 +64,7 @@ export function ConnectionScreen() {
     setLoading(true);
     setResult(null);
 
-    fetchConnectionPreview(delay, controller.signal).then((res) => {
+    fetchConnectionPreview(delay, controller.signal, true).then((res) => {
       if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setResult(res);
         setLoading(false);
@@ -83,10 +83,8 @@ export function ConnectionScreen() {
     abortRef.current = controller;
     const seq = ++requestSeqRef.current;
 
-    setLoading(true);
-    setResult(null);
-
-    fetchConnectionPreview(undefined, controller.signal).then((res) => {
+    // Keep the exported example visible while refreshing the baseline.
+    fetchConnectionPreview(undefined, controller.signal, true).then((res) => {
       if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setResult(res);
         setLoading(false);
@@ -124,7 +122,8 @@ export function ConnectionScreen() {
   const apiError = !loading && !validationError && result && !result.ok ? result.error : null;
   const isConfirmed = payload && payload.verdict !== 'cannot confirm';
 
-  const verdictHeadline = !apiBase
+  const invitation = payload?.source === 'unavailable' && payload.dataMode === 'live';
+  const verdictHeadline = invitation ? 'Can you make the transfer at DDU?' : !apiBase
     ? 'Connection preview unavailable'
     : validationError
       ? 'Please check your delay input'
@@ -136,7 +135,9 @@ export function ConnectionScreen() {
             ? formatMarginText(payload.marginMinutes)
             : 'Cannot confirm this connection';
 
-  const verdictReason = !apiBase
+  const verdictReason = invitation
+    ? 'Try the synthetic timetable below or set up a custom watch to check real trains.'
+    : !apiBase
     ? 'Connect to the Foggy server to preview train connections.'
     : validationError
       ? validationError
@@ -162,10 +163,12 @@ export function ConnectionScreen() {
         </div>
 
         <p className="type-small text-ink/80">
-          {payload ? (payload.dataMode === 'live' ? 'Live rail check' : 'Sample train demo') : 'Unavailable'}
-          {payload?.source ? ` · ${payload.source}` : ''}
+          Worked example · Synthetic inputs at DDU
           {payload?.asOf ? ` · As of ${formatIstDateTime(payload.asOf)}` : ''}
         </p>
+
+        <button type="button" className={btnPrimaryClass} disabled={loading}
+          onClick={() => applyDelay(undefined, '0')}>Try the worked example</button>
 
         <FrostCard
           snowLedge
@@ -215,7 +218,7 @@ export function ConnectionScreen() {
                   onClick={() => applyDelay(undefined, '0')}
                   className={pillToggleClass(activeDelay === undefined && !validationError)}
                 >
-                  On time (0 min)
+                  Original estimate (+0 min)
                 </button>
 
                 <button
@@ -268,7 +271,7 @@ export function ConnectionScreen() {
             title="Checking the train timetable…"
             body="Looking up arrival and departure windows."
           />
-        ) : !validationError ? (
+        ) : !invitation && !validationError ? (
           <StateBlock variant="error" title="Cannot confirm connection" body={verdictReason} />
         ) : null}
       </div>

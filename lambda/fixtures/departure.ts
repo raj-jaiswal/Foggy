@@ -1,3 +1,4 @@
+import { ist } from '../core/railTime.ts';
 import { nextDemoDeadline } from '../../packages/types/demoDeadline.ts';
 
 /** Anchor the synthetic route and forecast to the next demo deadline, without provider calls. */
@@ -10,7 +11,7 @@ export function departureFixture(now: number) {
   return {
     routeId: 'patna-demo',
     freeFlowSeconds: 1560,
-    asOf: before(11),
+    asOf: ist(Math.min(now, Date.parse(before(11)))),
     hours: [10, 9, 2, 1, 0].map(offset => ({
       validAt: before(offset),
       meters: offset === 0 ? 1200 : 600,

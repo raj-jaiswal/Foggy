@@ -39,6 +39,10 @@ export type WatchChange =
   | { action:'recheck'; at:string; previousWake:string; newWake:string };
 
 interface WatchActivity {
+  pageUrl?: string;
+  nextCheckAt?: number;
+  lastNotifiedVerdict?: string;
+  lastNotifiedAt?: string;
   history?: WatchChange[];
   lastRecheckedAt?: string;
   lastRecheckMessage?: string;

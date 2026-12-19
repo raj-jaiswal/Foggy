@@ -1,3 +1,4 @@
+import { requestSignal } from './tickBudget.ts';
 import type { RouteCoordinates } from '../../packages/types/index.ts';
 
 const ttl = 6 * 60 * 60 * 1000;
@@ -21,7 +22,7 @@ export function coordinates(input:Record<string,unknown>): RouteCoordinates | nu
 async function request(pair:string) {
   try {
     const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${pair}?overview=false`,{
-      method:'GET', signal:AbortSignal.timeout(8000), redirect:'error',
+      method:'GET', signal:requestSignal(8000), redirect:'error',
     });
     if (res.status !== 200) return null;
     const body = await res.json();

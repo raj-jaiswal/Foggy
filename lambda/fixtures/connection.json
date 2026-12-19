@@ -22,7 +22,7 @@
       "service": "DEMO-B",
       "from": "DDU",
       "to": "PNBE",
-      "departure": "2026-12-18T08:50:00+05:30",
+      "departure": "2026-12-18T08:55:00+05:30",
       "cancelled": false,
       "infeasible": false
     }

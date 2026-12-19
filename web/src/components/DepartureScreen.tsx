@@ -3,6 +3,7 @@
 import type { ApiResult, DeparturePreview } from '@foggy/types';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
+import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { DepartureResultCard } from '@/components/DepartureResultCard';
 import { RouteFields, type RouteForm, routeLabel } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
@@ -60,7 +61,7 @@ export function DepartureScreen() {
       return;
     }
     setSampleMismatch(false);
-    setForm(SAMPLE_DEPARTURE_FORM);
+    setForm({ ...SAMPLE_DEPARTURE_FORM, deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10) });
     setValidationError(null);
     setResult(null);
   };
@@ -120,7 +121,7 @@ export function DepartureScreen() {
             <p className="type-label text-ember-ink">Morning departure planner</p>
             <h1 className="type-editorial">When should you wake up and leave?</h1>
             <p className="type-body max-w-[62ch] text-ink/85">
-              Enter your arrival deadline and travel allowances to work out comfortable leave and wake times in IST.
+              Preview any deadline here. The saved wake card example uses the next 09:00 IST deadline only.
             </p>
           </div>
           <PixelMug className="hidden h-14 w-14 shrink-0 sm:block" />

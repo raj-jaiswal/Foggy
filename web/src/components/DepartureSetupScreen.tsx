@@ -1,8 +1,8 @@
 'use client';
 
-import type { DepartureWatch, StorageMode, WakePlan } from '@foggy/types';
+import type { SettingsResponse, DepartureWatch, StorageMode, WakePlan } from '@foggy/types';
 import Link from 'next/link';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { DepartureSavePanel } from '@/components/DepartureSavePanel';
 import { emptyCoords, RouteFields, type RouteForm, routeRequest } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
@@ -17,7 +17,7 @@ import {
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { fetchDeparturePreview, getApiBase } from '@/lib/api';
 import { DEPARTURE_WATCH_DEFAULTS } from '@/lib/demoInputs';
-import { createWatch, describeWatchError } from '@/lib/watchApi';
+import { fetchWatchJson, createWatch, describeWatchError } from '@/lib/watchApi';
 
 const MODES: readonly { id: WakePlan['mode']; label: string }[] = [
   { id: 'two-wheeler', label: 'Two-wheeler' },
@@ -37,7 +37,16 @@ export function DepartureSetupScreen() {
   const [mode, setMode] = useState<WakePlan['mode']>(DEPARTURE_WATCH_DEFAULTS.mode);
   const [walkInput, setWalkInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.parkAndWalkMinutes ?? 5));
   const [bufferInput, setBufferInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.bufferMinutes ?? 10));
-  const [prepInput, setPrepInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.prepMinutes ?? 45));
+  const [prepOverride, setPrepInput] = useState<string>();
+  const [defaultPrep, setDefaultPrep] = useState(DEPARTURE_WATCH_DEFAULTS.prepMinutes ?? 45);
+  const prepInput = prepOverride ?? String(defaultPrep);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(({ response }) => {
+      if (!controller.signal.aborted && response.ok) setDefaultPrep(response.settings.defaultPrepMinutes);
+    });
+    return () => controller.abort();
+  }, []);
   const [routing, setRouting] = useState(false);
   const [routeForm, setRouteForm] = useState<RouteForm>({ routeSource: 'manual', routeMinutes: '26', coords: emptyCoords });
   const [estimate, setEstimate] = useState<number>();
@@ -119,7 +128,7 @@ export function DepartureSetupScreen() {
         mode,
         parkAndWalkMinutes,
         bufferMinutes,
-        prepMinutes,
+        ...(prepOverride === undefined ? {} : { prepMinutes }),
       });
     } finally {
       saveInFlight.current = false;
@@ -166,10 +175,10 @@ export function DepartureSetupScreen() {
 
         <div className="flex items-start justify-between gap-6">
           <div className="space-y-2">
-            <p className="type-label text-ember-ink">Morning wake card · Sample demo</p>
+            <p className="type-label text-ember-ink">Morning wake card</p>
             <h1 className="type-editorial">Plan a departure wake card</h1>
             <p className="type-body max-w-2xl text-ink/80">
-              Save a morning plan to calculate your wake-up and leave times. No emails or alarms are scheduled.
+              Deployed watches are checked every ten minutes. Foggy emails the configured recipient at the first check after a wake time or a connection verdict change.
             </p>
           </div>
           <PixelMug className="hidden h-14 w-14 shrink-0 sm:block" />
@@ -183,7 +192,7 @@ export function DepartureSetupScreen() {
               <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-line bg-bg/70 p-4">
                 <p className="type-label text-accent">Arrival target · next 09:00 IST</p>
                 <p className="type-small text-muted">
-                  The 26-minute travel time is an editable starting point. Foggy factors in your vehicle and sample morning fog when saving.
+                  The worked example uses the next 09:00 IST deadline only. You can edit the 26-minute travel time. For live forecasts, select OSRM and enter both locations.
                 </p>
               </div>
 

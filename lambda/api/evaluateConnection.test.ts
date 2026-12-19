@@ -14,7 +14,7 @@ process.env.DATA_MODE = 'fixtures';
 
 test('POST maps the three engine cases to IST legs and a labelled heuristic', async () => {
   for (const [fixtureCase,score,margin,arrival] of [
-    ['safe',82,9,'08:10'],['tight',73,6,'08:13'],['blocked',46,-1,'08:20'],
+    ['safe',91,14,'08:00'],['tight',73,6,'08:08'],['blocked',46,-1,'08:15'],
   ]) {
     const response = await post({fixtureCase});
     assert.equal(response.statusCode,200);
@@ -28,8 +28,8 @@ test('POST maps the three engine cases to IST legs and a labelled heuristic', as
     assert.match(r.scoreLabel,/uncalibrated/i);
     assert.equal(r.marginMinutes,margin);
     assert.equal(r.leg1.expectedArrival,`2026-12-18T${arrival}:00+05:30`);
-    assert.equal(r.leg2.expectedDeparture,'2026-12-18T08:31:00+05:30');
-    assert.equal(r.impossibleAt,'2026-12-18T08:19:00+05:30');
+    assert.equal(r.leg2.expectedDeparture,'2026-12-18T08:26:00+05:30');
+    assert.equal(r.impossibleAt,'2026-12-18T08:14:00+05:30');
     assert.equal(r.computedAt,'2026-12-18T07:50+05:30');
     assert.equal(r.leg1.toCode,r.interchange.code);
     assert.equal(r.leg2.fromCode,r.interchange.code);
@@ -55,7 +55,7 @@ test('changed walk and buffer can rule out even the synthetic backup', async () 
   assert.equal(second.verdict,'blocked');
   assert.equal(second.marginMinutes,-30);
   assert.deepEqual(second.backups,[]);
-  assert.equal(JSON.parse((await post()).body).score,82);
+  assert.equal(JSON.parse((await post()).body).score,91);
 });
 
 test('reject invalid station, pair, dates, allowances, scenario, clock and malformed bodies', async () => {

@@ -3,6 +3,7 @@ cdk.out/
 .npm-cache/
 .env*
 !.env.example
+!/web/.env.production
 *.log
 coverage/
 dist/

@@ -33,7 +33,7 @@ export function ConnectionTimetableCard({ payload }: { payload: ConfirmedConnect
                 </p>
                 <p className="type-body mt-0.5 text-ink">
                   {payload.basis === 'simulation'
-                    ? `Simulated arrival (+${payload.simulatedDelayMinutes ?? 0} min delay)`
+                    ? `Estimate ${payload.timetable ? formatIstHour(payload.timetable.estimatedArrival) : 'unavailable'} + ${payload.simulatedDelayMinutes ?? 0} min`
                     : 'Sample estimate'}
                 </p>
                 {payload.timetable?.arrival ? (

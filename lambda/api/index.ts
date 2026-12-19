@@ -1,3 +1,5 @@
+import { providerKey } from '../adapters/providerKey.ts';
+import { runTick, type Tick } from '../engine/tick.ts';
 import { shareResponse } from './share.ts';
 import { configuredStore } from '../storage/dynamoWatchStore.ts';
 import type { WatchStore } from '../storage/watchStore.ts';
@@ -34,7 +36,13 @@ function coordinate(value: string | undefined, limit: number) {
 const deployed = configuredStore(process.env.TABLE_NAME);
 
 /** AWS entry point requires explicit table configuration for persistence. */
-export function handler(event: ApiEvent) {
+export function handler(event:ApiEvent):ReturnType<typeof route>;
+export function handler(event:Tick):ReturnType<typeof runTick>;
+export function handler(event: ApiEvent | Tick) {
+  if ('tick' in event) {
+    if (event.tick !== true || !Number.isFinite(Date.parse(event.time)) || !deployed) throw Error('Invalid watch tick');
+    return runTick(deployed);
+  }
   return route(event, deployed);
 }
 
@@ -68,9 +76,13 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
   if (event.routeKey === 'GET /air/stations') {
     const id = event.queryStringParameters?.id;
     const city = event.queryStringParameters?.city?.trim() || 'Patna';
+    if (dataMode === 'fixtures' && city.toLowerCase() !== 'patna') {
+      return json<StationData>(200,{ok:true,dataMode,source:'unavailable',stations:[],
+        message:`No synthetic station readings for ${city}. The station example covers Patna only.`});
+    }
     const {stations,reason} = dataMode === 'fixtures'
       ? {stations:airStations(Date.now()),reason:undefined} : await cpcbStations(city);
-    if (dataMode === 'live' && !stations.length && process.env.OPENAQ_API_KEY?.trim()) {
+    if (dataMode === 'live' && !stations.length && await providerKey('OPENAQ_API_KEY')) {
       const query = event.queryStringParameters;
       const known = PLACE_OPTIONS.find(p => p.cpcbCity.toLowerCase() === city.toLowerCase());
       const explicit = query?.lat !== undefined || query?.lng !== undefined;

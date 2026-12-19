@@ -1,6 +1,13 @@
 import type { DeviceSettings, SavedWatch, StorageMode } from '../../packages/types/index.ts';
 
+export type Due = {partition:string; watch:SavedWatch};
+export const tickLimit = 25;
+export function scheduled(watch:SavedWatch):SavedWatch {
+  return {...watch,nextCheckAt:Math.floor(Date.now()/1000)+600};
+}
+
 export interface WatchStore {
+  due(now:number):Promise<Due[]>;
   readonly mode: StorageMode;
   readSettings(partition: string): Promise<DeviceSettings | undefined>;
   writeSettings(partition: string, settings: DeviceSettings): Promise<void>;
@@ -17,6 +24,23 @@ export interface WatchStore {
 export class MemoryWatchStore implements WatchStore {
   readonly mode = 'memory';
   private devices = new Map<string, Map<string, SavedWatch>>();
+
+  async due(now:number) {
+    const due:Due[]=[];
+    for (const [partition,watches] of this.devices) {
+      for (const watch of watches.values()) {
+        if (watch.nextCheckAt !== undefined && watch.nextCheckAt <= now) due.push({partition,watch});
+      }
+    }
+    return structuredClone(due.sort((a,b)=>Number(a.watch.nextCheckAt)-Number(b.watch.nextCheckAt)).slice(0,tickLimit));
+  }
+
+  attachShare(partition:string,id:string,pageUrl:string) {
+    const watches=this.devices.get(partition);
+    const current=watches?.get(id);
+    if (!watches || !current) throw Error('Watch no longer exists');
+    watches.set(id,scheduled({...current,pageUrl}));
+  }
 
   private intents = new Map<string, SavedWatch>();
 
@@ -51,7 +75,9 @@ export class MemoryWatchStore implements WatchStore {
   async replace(partition:string, before:SavedWatch, after:SavedWatch) {
     const watches = this.devices.get(partition);
     if (!watches || before.id !== after.id || JSON.stringify(watches.get(before.id)) !== JSON.stringify(before)) return false;
-    watches.set(before.id, structuredClone(after));
+    const saved = scheduled(after);
+    watches.set(before.id, structuredClone(saved));
+    after.nextCheckAt = saved.nextCheckAt;
     return true;
   }
 
@@ -67,11 +93,11 @@ export class MemoryWatchStore implements WatchStore {
     if (existing) return structuredClone(this.devices.get(partition)?.get(existing.id) ?? existing);
     const items = this.devices.get(partition) ?? new Map<string, SavedWatch>();
     if (items.has(watch.id)) throw Error('Duplicate watch');
-    const snapshot = structuredClone(watch);
+    const snapshot = structuredClone(scheduled(watch));
     items.set(watch.id, snapshot);
     this.intents.set(intent, snapshot);
     this.devices.set(partition, items);
-    return watch;
+    return structuredClone(snapshot);
   }
 
   async list(partition: string, limit: number) {

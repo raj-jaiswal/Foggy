@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { previewConnection } from '../core/connection.ts';
 import fixture from '../fixtures/connection.json' with { type: 'json' };
-import { handler } from './index.ts';
+import { MemoryWatchStore } from '../storage/watchStore.ts';
+import { randomBytes,randomUUID } from 'node:crypto';
+import { handler,route } from './index.ts';
 
 test('26 minute interchange gap less 8 walk and 4 boarding leaves 14', () => {
   const result = previewConnection(fixture);
@@ -83,4 +85,33 @@ test('route labels synthetic estimates, separates schedules and never fetches ra
   process.env.DATA_MODE = 'live';
   assert.equal((await run({fixture:'ddu'})).verdict, 'cannot confirm');
   assert.equal(spy.mock.callCount(), 0);
+});
+
+test('worked DDU example is synthetic in either mode and matches both saved scenarios',async t=>{
+  const spy=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected provider');});
+  const store=new MemoryWatchStore();
+  const headers={'x-device-id':randomBytes(32).toString('base64url')};
+  for (const [delay,margin,fixtureCase] of [[0,14,'safe'],[15,-1,'blocked']] as const) {
+    process.env.DATA_MODE='fixtures';
+    const body=JSON.stringify({requestId:randomUUID(),train1Id:'DEMO-IN',train2Id:'DEMO-OUT',serviceDate:'2026-12-18',
+      interchange:'DDU',walkMinutes:8,boardingBuffer:4,fixtureCase});
+    const saved=await route({routeKey:'POST /watches',headers,body},store);
+    assert.equal(saved.statusCode,201);
+    const {verdict}=JSON.parse(saved.body).watch;
+    for (const mode of ['live','fixtures']) {
+      process.env.DATA_MODE=mode;
+      const queryStringParameters={example:'ddu',delayMinutes:String(delay)};
+      const preview=JSON.parse((await handler({routeKey:'GET /connection/preview',queryStringParameters})).body);
+      assert.equal(preview.dataMode,'fixtures');
+      assert.equal(preview.source,'synthetic fixture');
+      assert.equal(preview.marginMinutes,margin);
+      assert.equal(preview.timetable.estimatedArrival,fixture.arrival.estimated);
+      assert.equal(Date.parse(preview.arrival)-Date.parse(preview.timetable.estimatedArrival),delay*60000);
+      assert.equal(preview.marginMinutes,verdict.marginMinutes);
+      assert.equal(preview.arrival,verdict.leg1.expectedArrival);
+      assert.equal(preview.departure,verdict.leg2.expectedDeparture);
+      assert.equal(preview.latestArrival,verdict.impossibleAt);
+    }
+  }
+  assert.equal(spy.mock.callCount(),0);
 });

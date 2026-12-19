@@ -124,7 +124,7 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
           const previous = await store.findRequest(partition,requestId);
           if (previous) return replay(previous);
         }
-        const plan = await departurePlan(inputs,ms,mode);
+        const plan = await departurePlan(inputs,ms,mode,await store.readSettings(partition));
         if (!plan && mode === 'fixtures' && inputs.routeSource === 'osrm') {
           return await rejected(422,'ROUTE_UNAVAILABLE',routeUnavailable);
         }

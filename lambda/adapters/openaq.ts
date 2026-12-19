@@ -1,3 +1,4 @@
+import { providerKey } from './providerKey.ts';
 import type { OpenAQStation } from '../../packages/types/fixtureViews.ts';
 
 const endpoint = 'https://api.openaq.org/v3/locations';
@@ -69,7 +70,7 @@ async function request(lat: number, lng: number, stationId: string | undefined, 
 }
 
 export async function openaqStations(lat: number, lng: number, stationId?: string): Promise<OpenAQStation[] | null> {
-  const key = process.env.OPENAQ_API_KEY?.trim();
+  const key = await providerKey('OPENAQ_API_KEY');
   if (!key || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return null;
   const id = JSON.stringify([lat, lng, stationId]);
   const now = Date.now();

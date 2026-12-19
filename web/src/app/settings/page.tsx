@@ -114,7 +114,7 @@ export default function SettingsPage() {
           <div className="space-y-2">
             <h1 className="type-h1">Your preferences</h1>
             <p className="type-body max-w-2xl text-ink/85">
-              Foggy saves these preferences on this device only — no emails or push notifications are sent in this demo.
+              Deployed watches are checked every ten minutes. Foggy emails the configured recipient when a connection verdict changes or a wake time is reached.
             </p>
             {memory && (
               <p className="type-small text-muted">
@@ -163,7 +163,7 @@ export default function SettingsPage() {
                         value={values.alertThresholdMeters}
                         onChange={(e) => setValues({ ...values, alertThresholdMeters: e.target.value })}
                       />
-                      <span className="type-small block text-muted">Between 100 and 5,000 metres</span>
+                      <span className="type-small block text-muted">Wake cards apply extra travel time below this visibility. Choose 100 to 5,000 metres.</span>
                     </label>
 
                     <div className="py-5">
@@ -171,6 +171,7 @@ export default function SettingsPage() {
                         <legend className="type-h3">
                           Quiet hours <span className="type-small text-muted">(IST)</span>
                         </legend>
+                        <p className="type-small text-muted">Email waits for the first check after quiet hours. Set equal times to allow email all day.</p>
                         <div className="mt-3 grid grid-cols-2 gap-4">
                           <label className="type-small min-w-0 space-y-1.5">
                             <span className="type-label block">Start</span>

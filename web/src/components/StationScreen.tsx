@@ -182,15 +182,17 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
   const lng = params.get('lng');
   const query = new URLSearchParams(lat && lng ? { city, lat, lng } : { city }).toString();
   const id = detail ? params.get('id') ?? '' : undefined;
-  const [result, setResult] = useState<ApiResult<StationData> | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; data: ApiResult<StationData> }>();
+  const key = JSON.stringify([query, id]);
+  const result = loaded?.key === key ? loaded.data : null;
   useEffect(() => {
     const controller = new AbortController();
-    setResult(null);
+    setLoaded(undefined);
     fetchStations(city, id, controller.signal, lat, lng).then((data) => {
-      if (!controller.signal.aborted) setResult(data);
+      if (!controller.signal.aborted) setLoaded({ key, data });
     });
     return () => controller.abort();
-  }, [city, id, lat, lng]);
+  }, [city, id, lat, lng, key]);
 
   return (
     <main className="w-full">

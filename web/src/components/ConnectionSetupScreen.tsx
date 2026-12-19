@@ -170,7 +170,7 @@ export function ConnectionSetupScreen() {
                     <span className="type-small text-muted">{hint}</span>
                     {field === 'serviceDate' && evaluated?.dataMode === 'fixtures' && (
                       <span className="type-small text-muted">
-                        The sample uses 18 Dec 2026. Pick your own date to check a real journey.
+                        The synthetic DDU services run on 18 Dec 2026 only.
                       </span>
                     )}
                   </label>

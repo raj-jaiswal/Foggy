@@ -78,7 +78,7 @@ export function getOrCreateDeviceToken(): DeviceTokenResult {
 /** Verify the API base uses HTTPS, or loopback HTTP for local development only. */
 export function isAllowedTokenOrigin(apiBase: string): boolean {
   try {
-    const parsed = new URL(apiBase);
+    const parsed = new URL(apiBase === '/api' ? window.location.origin : apiBase);
     if (parsed.protocol === 'https:') {
       return true;
     }

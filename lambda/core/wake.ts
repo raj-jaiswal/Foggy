@@ -1,5 +1,6 @@
 import type { DepartureWatchInput, FixtureWakePlan } from '../../packages/types/index.ts';
 import { previewDeparture } from './departure.ts';
+import { defaults } from './settings.ts';
 import { fogEffect } from './fogBand.ts';
 
 const factors = { 'two-wheeler': 85, car: 100, auto: 115 };
@@ -19,8 +20,8 @@ type Provenance = (
 export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast,
   provenance: Provenance = {
     source:'synthetic fixture', dataMode:'fixtures', note:'Synthetic hourly visibility in metres.',
-  }): FixtureWakePlan | null {
-  const { deadline, mode, bufferMinutes = 10, parkAndWalkMinutes = 5, prepMinutes = 45 } = input;
+  }, settings = defaults): FixtureWakePlan | null {
+  const { deadline, mode, bufferMinutes = 10, parkAndWalkMinutes = 5, prepMinutes = settings.defaultPrepMinutes } = input;
   const { freeFlowSeconds, hours, asOf } = forecast;
   if (input.routeId !== forecast.routeId || !Object.hasOwn(factors,mode) ||
       !Number.isSafeInteger(freeFlowSeconds) || freeFlowSeconds <= 0 ||
@@ -34,7 +35,8 @@ export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast
   for (const {validAt,meters} of hours) {
     const fog = fogEffect(meters);
     if (fog.multiplier === null || meters === null || !validAt.endsWith(':00:00+05:30')) continue;
-    const travelMinutes = Math.round(baseMinutes * fog.multiplier);
+    const multiplier = meters < settings.alertThresholdMeters ? fog.multiplier : 1;
+    const travelMinutes = Math.round(baseMinutes * multiplier);
     const fogExtraMinutes = travelMinutes - baseMinutes;
     const timing = previewDeparture({
       deadline, routeMinutes:baseMinutes, routeSource:input.routeSource ?? 'fixture', fogExtraMinutes,
@@ -45,15 +47,15 @@ export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast
     best = {
       ...timing, mode, freeFlowSeconds, baseMinutes, travelMinutes, modeMultiplier,
       ...(input.routeSource ? {estimateMinutes:freeFlowSeconds/60} : {}),
-      fogMultiplier:fog.multiplier, fogBand:fog.band, source:provenance.source,
+      fogMultiplier:multiplier, fogBand:fog.band, source:provenance.source,
       computedAt:asOf, dataMode:provenance.dataMode, previousWakeBy:null, deltaMinutes:null,
       visibilityAtDeparture:{value:meters, validAt,
         fetchedAt:provenance.dataMode === 'live' ? provenance.fetchedAt : asOf,
         source:provenance.dataMode === 'live' ? 'open-meteo' : 'fixture',
-        assumed:provenance.dataMode === 'fixtures', stale:false, note:provenance.note},
+        assumed:provenance.dataMode === 'fixtures', stale:false, note:`${provenance.note} Travel adjustment below ${settings.alertThresholdMeters} m.`},
       arithmetic:[
         `${freeFlowSeconds} s / 60 x ${modeMultiplier} rounded = ${baseMinutes} min base`,
-        `${baseMinutes} x ${fog.multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min ${provenance.dataMode === 'live' ? 'forecast' : 'assumed'} fog)`,
+        `${baseMinutes} x ${multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min ${provenance.dataMode === 'live' ? 'forecast' : 'assumed'} fog)`,
         `${timing.deadline} - ${travelMinutes} travel - ${parkAndWalkMinutes} park/walk - ${bufferMinutes} buffer = ${timing.leaveBy}`,
         timing.arithmetic[1],
       ],

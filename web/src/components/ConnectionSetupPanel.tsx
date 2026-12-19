@@ -121,7 +121,7 @@ export function ConnectionSetupPanel({
               {savedOutcome.watch.verdict.source === 'railradar'
                 ? 'RailRadar'
                 : savedOutcome.watch.verdict.fixtureCase}{' '}
-              transfer snapshot. No reminders or sync are turned on.
+              transfer snapshot. Deployed watches are checked every ten minutes for verdict changes.
             </p>
             {savedOutcome.storageMode === 'memory' ? (
               <p className="type-small text-muted">

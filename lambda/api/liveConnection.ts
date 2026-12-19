@@ -1,3 +1,4 @@
+import { providerKey } from '../adapters/providerKey.ts';
 import type { ApiResult, ConnectionEvaluation } from '../../packages/types/index.ts';
 import { railRadar } from '../adapters/railRadar.ts';
 import { evaluateConnection } from '../core/connectionEngine.ts';
@@ -24,7 +25,7 @@ export async function liveConnection(body:string | undefined, refresh = false): 
   if (!validRequest(request)) return invalid(`${guidance} Include the IST transfer date and whole-minute allowances.`);
   const {train1Id,train2Id,serviceDate,interchange,walkMinutes,boardingBuffer} = request;
   if (![train1Id,train2Id].every(id=>/^[0-9]{5,6}$/.test(id))) return invalid(guidance);
-  if (!process.env.RAILRADAR_API_KEY?.trim()) {
+  if (!await providerKey('RAILRADAR_API_KEY')) {
     return unknown(`Trains ${train1Id} and ${train2Id} could not be confirmed. RailRadar is not configured.`);
   }
   const lookup = await railRadar.resolvePair({

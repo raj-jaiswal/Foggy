@@ -1,3 +1,4 @@
+import { providerKey } from './providerKey.ts';
 import type { StationData } from '../../packages/types/fixtureViews.ts';
 type Reason = NonNullable<StationData['reason']>;
 import { createHash } from 'node:crypto';
@@ -99,7 +100,7 @@ export function createCpcb() {
   return async (requestedCity='Patna') => {
     const city=requestedCity.trim() || 'Patna';
     const slug=city.toLowerCase();
-    const key = process.env.DATA_GOV_IN_API_KEY?.trim();
+    const key = await providerKey('DATA_GOV_IN_API_KEY');
     if (!key) return unavailable('missing_key');
     for (const [name,entry] of cache) if (Date.now()>=entry.expires) cache.delete(name);
     let groups=cache.get(slug)?.groups;

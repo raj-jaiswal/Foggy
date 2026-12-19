@@ -88,7 +88,9 @@ test('image upload checks device, decoded size, dimensions and conditional creat
   const upload=(pngBase64:string)=>api.post('share/card',{token,pngBase64});
   assert.equal((await other.post('share/card',{token,pngBase64:'bad'})).statusCode,404);
   assert.equal((await upload(Buffer.alloc(maxBytes+1).toString('base64'))).statusCode,413);
-  assert.equal((await upload('bm90IGEgcG5n')).statusCode,400);
+  const invalidImage=await upload('bm90IGEgcG5n');
+  assert.equal(invalidImage.statusCode,400);
+  assert.match(JSON.parse(invalidImage.body).error.message,/invalid image/i);
   const png=Buffer.alloc(100);
   png.write('89504e470d0a1a0a0000000d49484452','hex');
   png.write('0000000049454e44ae426082',88,'hex');

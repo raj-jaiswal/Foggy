@@ -1,9 +1,10 @@
 import {
   DynamoDBClient, GetItemCommand, TransactWriteItemsCommand, QueryCommand, type AttributeValue,
 } from '@aws-sdk/client-dynamodb';
+import { tickBudget } from '../adapters/tickBudget.ts';
 import { parseSettings } from '../core/settings.ts';
 import type { DeviceSettings, SavedWatch } from '../../packages/types/index.ts';
-import type { WatchStore } from './watchStore.ts';
+import { type WatchStore, type Due, scheduled, tickLimit } from './watchStore.ts';
 
 type Item = Record<string,AttributeValue>;
 type Command = GetItemCommand | TransactWriteItemsCommand | QueryCommand;
@@ -11,6 +12,12 @@ type Send = (command: Command) => Promise<{ Item?: Item; Items?: Item[]; LastEva
 
 function key(partition: string, id: string) {
   return { pk: { S: partition }, sk: { S: `WATCH#${id}` } };
+}
+
+export function record(partition:string,watch:SavedWatch) {
+  // Mirror the existing kind and due time as scalar index keys, only on watch rows.
+  return {...key(partition,watch.id), kind:{S:watch.kind},nextCheckAt:{N:String(watch.nextCheckAt)},
+    snapshot:{S:JSON.stringify(watch)}};
 }
 
 function decode(item: Item, partition: string) {
@@ -44,6 +51,27 @@ function decode(item: Item, partition: string) {
 export class DynamoWatchStore implements WatchStore {
   readonly mode = 'dynamodb';
   constructor(private table: string, private send: Send) {}
+
+  async due(now:number) {
+    const pages = await Promise.all(['connection','departure'].map(kind=>this.send(new QueryCommand({
+      TableName:this.table, IndexName:'DueWatches', Limit:tickLimit,
+      KeyConditionExpression:'#kind = :kind AND nextCheckAt <= :now',
+      ExpressionAttributeNames:{'#kind':'kind'},
+      ExpressionAttributeValues:{':kind':{S:kind},':now':{N:String(now)}},
+    }))));
+    const due:Due[]=[];
+    for (const page of pages) {
+      for (const row of page.Items ?? []) {
+        const partition=row.pk?.S;
+        if (!partition) continue;
+        try {
+          const watch=decode(row,partition);
+          if (watch.nextCheckAt !== undefined && watch.nextCheckAt <= now) due.push({partition,watch});
+        } catch { console.error('Invalid due watch'); }
+      }
+    }
+    return due.sort((a,b)=>Number(a.watch.nextCheckAt)-Number(b.watch.nextCheckAt)).slice(0,tickLimit);
+  }
 
   private settingsKey(partition: string) {
     return {pk:{S:partition}, sk:{S:'SETTINGS'}};
@@ -133,13 +161,14 @@ export class DynamoWatchStore implements WatchStore {
     }});
     for (let attempt = 0; ; attempt++) {
       try {
+        const savedWatch = scheduled(watch);
         await this.send(new TransactWriteItemsCommand({
           TransactItems:[
             put({...intent, watchId:{S:watch.id}}),
-            put({...key(partition,watch.id), snapshot:{S:JSON.stringify(watch)}}),
+            put(record(partition,savedWatch)),
           ],
         }));
-        return watch;
+        return savedWatch;
       } catch (error) {
         if (!(error instanceof Error) || error.name !== 'TransactionCanceledException') throw error;
         // A racing transaction may still be in progress. Only retry conditional writes.
@@ -153,12 +182,14 @@ export class DynamoWatchStore implements WatchStore {
 
   async replace(partition:string, before:SavedWatch, after:SavedWatch) {
     if (before.id !== after.id) return false;
+    const saved = scheduled(after);
     try {
       await this.send(new TransactWriteItemsCommand({TransactItems:[{Put:{
-        TableName:this.table, Item:{...key(partition,before.id),snapshot:{S:JSON.stringify(after)}},
+        TableName:this.table, Item:record(partition,saved),
         ConditionExpression:'#snapshot = :before', ExpressionAttributeNames:{'#snapshot':'snapshot'},
         ExpressionAttributeValues:{':before':{S:JSON.stringify(before)}},
       }}]}));
+      after.nextCheckAt = saved.nextCheckAt;
       return true;
     } catch (error) {
       if (error instanceof Error && error.name === 'TransactionCanceledException') return false;
@@ -189,11 +220,12 @@ export function configuredStore(table: string | undefined): WatchStore | null {
   let client: DynamoDBClient;
   return new DynamoWatchStore(table, async command => {
     client ??= new DynamoDBClient({});
+    const options={abortSignal:tickBudget.getStore()};
     if (command instanceof TransactWriteItemsCommand) {
-      await client.send(command);
+      await client.send(command,options);
       return {};
     }
-    if (command instanceof GetItemCommand) return client.send(command);
-    return client.send(command);
+    if (command instanceof GetItemCommand) return client.send(command,options);
+    return client.send(command,options);
   });
 }

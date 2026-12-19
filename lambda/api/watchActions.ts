@@ -2,12 +2,13 @@ import type { ConnectionWatch, DepartureWatchInput, SavedWatch, WatchResponse } 
 import type { WatchStore } from '../storage/watchStore.ts';
 import { coordinates, osrmMinutes } from '../adapters/osrm.ts';
 import { liveForecast } from '../adapters/openMeteo.ts';
+import { defaults } from '../core/settings.ts';
 import { calculateWake } from '../core/wake.ts';
 import { departureFixture } from '../fixtures/departure.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
 import { liveConnection } from './liveConnection.ts';
 
-export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:'fixtures'|'live') {
+export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:'fixtures'|'live',settings=defaults) {
   let routeSeconds:number|undefined;
   if (inputs.routeSource) {
     if (inputs.routeId !== inputs.routeSource) return null;
@@ -22,7 +23,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
       forecast.routeId = inputs.routeId;
       forecast.freeFlowSeconds = routeSeconds;
     }
-    return calculateWake(inputs,forecast);
+    return calculateWake(inputs,forecast,undefined,settings);
   }
   if (!inputs.routeSource || !routeSeconds) return null;
   const {destLat:lat,destLng:lng} = inputs;
@@ -36,7 +37,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
   },{
     source:'open-meteo', dataMode:'live', fetchedAt:curve.reading.fetchedAt,
     note:'Open-Meteo hourly visibility forecast at the destination in metres.',
-  });
+  },settings);
 }
 
 function failure(status:number,code:string,message:string,retryAfterSeconds?:number) {
@@ -103,7 +104,7 @@ export async function watchAction(store:WatchStore,partition:string,watch:SavedW
   if (watch.kind === 'connection') {
     updated = await refreshConnection(watch,switching ? train : watch.inputs.train2Id,at,switching);
   } else {
-    const plan = await departurePlan(watch.inputs,now,mode);
+    const plan = await departurePlan(watch.inputs,now,mode,await store.readSettings(partition));
     if (!plan) updated = 'No supported route or forecast for the saved deadline.';
     else {
       updated = {...watch,plan};

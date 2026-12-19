@@ -129,6 +129,10 @@ export function LiveConnectionScreen() {
         <div className="max-w-2xl space-y-6">
           <div hidden={!!result}>
             <FrostCard>
+              <p className="type-small mb-4 text-muted">
+                Sample inputs only work in demo mode. Enter real train numbers here or{' '}
+                <Link className="underline" href="/connection/">try the DDU worked example</Link>.
+              </p>
               <form onSubmit={submit}>
                 <fieldset disabled={busy} className="min-w-0 space-y-5">
                   <div className="grid grid-cols-2 gap-4">

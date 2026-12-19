@@ -194,8 +194,8 @@ export function TodayScreen() {
                   </Link>
                 </div>
                 <p className="type-small max-w-3xl text-muted">
-                  {vm.modeLabel} · {vm.curveSourceLabel} · {vm.curveTimestampLabel}. Watch previews
-                  use sample inputs in demo mode and never schedule reminders or send alerts.
+                  {vm.modeLabel} · {vm.curveSourceLabel} · {vm.curveTimestampLabel}. Deployed watches are checked every ten minutes.
+                  Foggy emails the configured recipient when a verdict changes or a wake time is reached.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
                   {vm.sourcesFreshness.map((item) => (

@@ -1,3 +1,4 @@
+import { providerKey } from './providerKey.ts';
 import type { RouteCoordinates } from '../../packages/types/index.ts';
 import { coordinates } from './osrm.ts';
 
@@ -29,7 +30,7 @@ async function request(pair: string, key: string): Promise<number | null> {
 }
 
 export async function mapplsMinutes(input: RouteCoordinates): Promise<number | null> {
-  const key = process.env.MAPPLS_API_KEY?.trim();
+  const key = await providerKey('MAPPLS_API_KEY');
   if (!key) return null;
   const route = coordinates(input);
   if (!route) return null;

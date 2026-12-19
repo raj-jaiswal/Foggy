@@ -81,3 +81,35 @@ test('synthetic wake history is persisted, chained and ends at the saved wake ti
     assert.equal(Date.parse(entries[i].checkedAt)-Date.parse(entries[i-1].checkedAt),600000);
   }
 });
+
+test('Patna synthetic stations never appear under Delhi even by id',async()=>{
+  process.env.DATA_MODE='fixtures';
+  for (const id of ['', 'river']) {
+    const result=await route({routeKey:'GET /air/stations',queryStringParameters:{city:'Delhi',id}},store);
+    const data=JSON.parse(result.body);
+    assert.deepEqual(data.stations,[]);
+    assert.match(data.message,/Delhi/);
+  }
+});
+
+test('saved wake plan uses device prep and fog threshold, including rechecks and explicit overrides',async t=>{
+  const now=Date.parse('2026-12-18T11:00:00+05:30');
+  t.mock.method(Date,'now',()=>now);
+  process.env.DATA_MODE='fixtures';
+  const settings=async (alertThresholdMeters:number)=>{
+    const body=JSON.stringify({alertThresholdMeters,defaultPrepMinutes:30,quietHoursStart:'22:00',quietHoursEnd:'06:00'});
+    assert.equal((await route({routeKey:'PUT /settings',headers,body},store)).statusCode,200);
+  };
+  await settings(600);
+  const input={kind:'departure',routeId:'patna-demo',mode:'car',deadline:'2026-12-19T09:00:00+05:30'};
+  const watch=await save(input);
+  assert.ok(Date.parse(watch.plan.computedAt)<=Date.parse(watch.createdAt));
+  assert.equal(watch.plan.travelMinutes,26);
+  assert.equal(watch.plan.wakeBy.slice(11,16),'07:49');
+  await settings(601);
+  const checked=await route({routeKey:'POST /watches/{id}/recheck',headers,pathParameters:{id:watch.id}},store);
+  const plan=JSON.parse(checked.body).watch.plan;
+  assert.equal(plan.travelMinutes,34);
+  assert.equal(plan.wakeBy.slice(11,16),'07:41');
+  assert.equal((await save({...input,prepMinutes:45})).plan.wakeBy.slice(11,16),'07:26');
+});

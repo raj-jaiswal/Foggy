@@ -81,13 +81,13 @@ test('live POST names a cancelled incoming or unconfirmed onward train',async t=
   }
 });
 
-test('fixture response bytes match the three pre-integration hashes',async t=>{
+test('fixture response bytes match the three aligned DDU snapshots',async t=>{
   process.env.DATA_MODE='fixtures';
   const spy=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected request');});
   for (const [fixtureCase,hash] of Object.entries({
-    safe:'91fa3631e4f7cd9c6147d2475aff4a269e15834e497fb435a73535f6f4194ba9',
-    tight:'e1ff7709e0545b76d15d04131dd173716025b52187b87eead804733a00124f36',
-    blocked:'49882597aa1f8f324fe8bd3fa817ac5b29e125715999354434558159ca537315',
+    safe:'d9b31c1f04df25a8342c1d94a1b507d15e79d9cb8a79501bda57a59354a2bcb5',
+    tight:'7176553a8ae806c8a5627371e709f09191447b4b92b128633bec9033e2594b5c',
+    blocked:'070d591895739be426a053366c7e72eee66d8addf453a6b2af7216fb5321cfa0',
   })) {
     const response = await post({...input,train1Id:'DEMO-IN',train2Id:'DEMO-OUT',fixtureCase});
     assert.equal(createHash('sha256').update(response.body).digest('hex'),hash);

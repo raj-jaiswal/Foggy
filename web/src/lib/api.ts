@@ -134,7 +134,7 @@ export async function fetchDeparturePreview(
 export type ConnectionPreviewPayload = ConnectionPreview & {
   source: 'synthetic fixture' | 'unavailable';
   asOf?: string;
-  timetable?: { arrival: string; departure: string };
+  timetable?: { arrival: string; departure: string; estimatedArrival: string };
 };
 
 /** Fetch /health to read the backend dataMode ('live' or 'fixtures'). */
@@ -160,6 +160,7 @@ export async function fetchHealth(
 export async function fetchConnectionPreview(
   delayMinutes?: number,
   signal?: AbortSignal,
+  workedExample = false,
 ): Promise<ApiResult<ConnectionPreviewPayload>> {
   const base = getApiBase();
   if (!base) {
@@ -173,7 +174,7 @@ export async function fetchConnectionPreview(
     };
   }
 
-  const params = new URLSearchParams({ fixture: 'ddu' });
+  const params = new URLSearchParams(workedExample ? { example: 'ddu' } : { fixture: 'ddu' });
   if (delayMinutes !== undefined) {
     params.set('delayMinutes', String(delayMinutes));
   }

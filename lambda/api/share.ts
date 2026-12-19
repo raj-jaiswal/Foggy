@@ -56,9 +56,10 @@ export async function shareResponse(event:ApiEvent, store:WatchStore|null) {
       if (!watch) return missing();
       const now = Math.floor(Date.now()/1000);
       const mode = watch.kind === 'connection' ? watch.verdict.dataMode : watch.plan.dataMode;
-      const saved = await shares.create(hash,{owner,mode,snapshot:snapshotFor(watch),expiresAt:now+lifetime},now);
+      const pageUrl=`${site}/s/?t=${token}`;
+      const saved = await shares.create(hash,{owner,mode,snapshot:snapshotFor(watch),expiresAt:now+lifetime},now,watch,pageUrl);
       if (!saved) return error(429,'RATE_LIMIT','Share limit reached. Try again next minute.');
-      return send(201,{dataMode:mode,token,pageUrl:`${site}/s/?t=${token}`,imageUrl});
+      return send(201,{dataMode:mode,token,pageUrl,imageUrl});
     }
     const entry = await shares.get(hash);
     if (!entry || !(entry.expiresAt > Date.now()/1000)) return missing();
@@ -67,7 +68,7 @@ export async function shareResponse(event:ApiEvent, store:WatchStore|null) {
     if (entry.owner !== owner) return missing();
     const png = pngBody(input.pngBase64);
     if (png === 'large') return error(413,'TOO_LARGE','The PNG exceeds 2 MB.');
-    if (!png) return invalid();
+    if (!png) return error(400,'BAD_INPUT','Invalid image. Upload a 1080 x 1350 PNG.');
     if (!await putImage(store,hash,png,entry.expiresAt)) return error(409,'IMAGE_EXISTS','Image already uploaded.');
     return send(201,{dataMode,imageUrl});
   } catch { return unavailable(); }

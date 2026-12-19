@@ -31,14 +31,14 @@ test('scores clamp, sigma scales and verdict thresholds use rounded scores', () 
 
 test('fixture cases adjust only the incoming delay and share the same IST cutoff', async () => {
   for (const [scenario,delay,margin,score] of [
-    ['safe',10,9,82], ['tight',13,6,73], ['blocked',20,-1,46],
+    ['safe',5,14,91], ['tight',13,6,73], ['blocked',20,-1,46],
   ] as const) {
     const result = await railEvaluation({mode:'fixtures',scenario});
     assert.equal(result.source,'synthetic fixture');
     assert.equal(result.verdict,scenario);
     assert.equal(result.expectedIncomingDelay,delay);
-    assert.equal(result.expectedDeparture,'2026-12-18T08:31:00+05:30');
-    assert.equal(result.impossibleAt,'2026-12-18T08:19:00+05:30');
+    assert.equal(result.expectedDeparture,'2026-12-18T08:26:00+05:30');
+    assert.equal(result.impossibleAt,'2026-12-18T08:14:00+05:30');
     assert.equal(result.marginMinutes,margin);
     assert.equal(result.score,score);
     assert.equal(result.reasons.length,3);
@@ -48,7 +48,7 @@ test('fixture cases adjust only the incoming delay and share the same IST cutoff
 test('invalid direction, terminus, mismatched date and duplicate service abstain', () => {
   for (const change of [{from:'PNBE',to:'DDU'},{to:'DDU'},{from:'BXR'},
     {id:safe.incoming.id},{serviceDate:'2026-12-19'},{cancelled:true},
-    {scheduledDeparture:'2026-12-18T07:59+05:30'},{scheduledDeparture:'08:29'}]) {
+    {scheduledDeparture:'2026-12-18T07:54+05:30'},{scheduledDeparture:'08:29'}]) {
     assert.equal(evaluateConnection({...safe,onward:{...safe.onward,...change}}).verdict,'unknown');
   }
   assert.equal(evaluateConnection({...safe,origin:'PNBE'}).score,null);
@@ -58,9 +58,9 @@ test('invalid direction, terminus, mismatched date and duplicate service abstain
 test('midnight transfer requires explicit next day and matching service date', () => {
   const asOf='2026-12-31T23:40+05:30';
   const overnight = {...safe,asOf,transferDate:'2026-12-31',
-    incoming:{...safe.incoming,reportedAt:asOf,serviceDate:'2026-12-31',
+    incoming:{...safe.incoming,delayMinutes:10,reportedAt:asOf,serviceDate:'2026-12-31',
       scheduledDeparture:'2026-12-31T21:00+05:30',scheduledArrival:'2026-12-31T23:50+05:30'},
-    onward:{...safe.onward,reportedAt:asOf,serviceDate:'2027-01-01',
+    onward:{...safe.onward,delayMinutes:2,reportedAt:asOf,serviceDate:'2027-01-01',
       scheduledDeparture:'2027-01-01T00:07+05:30',scheduledArrival:'2027-01-01T03:00+05:30'}};
   assert.equal(evaluateConnection(overnight).verdict,'unknown');
   const result=evaluateConnection({...overnight,nextDay:true});
@@ -97,7 +97,7 @@ test('backup requires a feasible later fixture service to the same destination',
   assert.equal(evaluateConnection({...blocked,backups:[]}).backup,null);
   for (const change of [{from:'BXR'},{to:'DDU'},{to:'BXR'},{cancelled:true},{infeasible:true},
     {serviceDate:'2026-12-19'},{scheduledDeparture:'2026-12-18T08:19+05:30'},
-    {scheduledDeparture:'2026-12-18T08:32+05:30'},{id:blocked.onward.id}]) {
+    {scheduledDeparture:'2026-12-18T08:27+05:30'},{id:blocked.onward.id}]) {
     assert.equal(evaluateConnection({...blocked,backups:[{...blocked.backups[0],...change}]}).backup,null);
   }
 });

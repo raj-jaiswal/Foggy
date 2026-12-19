@@ -51,7 +51,7 @@ export interface TodayFixture {
     timestampLabel: string;
     stale: boolean;
   };
-  visibility: Reading<number>;
+  visibility: Reading<number> | null;
   watches: TodayWatchItem[];
   freshness: TodayFreshnessItem[];
   primaryAction: {
@@ -128,11 +128,11 @@ const BASE_WATCHES: TodayWatchItem[] = [
     id: 'conn-12345',
     kindLabel: 'Connection',
     kind: 'connection',
-    title: '12345 to 12309 at DDU',
-    detail: 'Estimated cutoff 07:42 (assumes 12m walk, 12m buffer, 12345 ≤ 38m late)',
-    value: 'Tight',
-    verdict: 'tight',
-    href: '/watch/?kind=connection&id=conn-12345',
+    title: 'Worked example at DDU',
+    detail: '08:00 to 08:26 IST with 8 minutes to walk and 4 minutes to board',
+    value: '14 minutes spare',
+    verdict: 'safe',
+    href: '/connection/',
   },
   {
     id: 'air-practice',
@@ -161,11 +161,11 @@ const STALE_WATCHES: TodayWatchItem[] = [
     id: 'conn-12345',
     kindLabel: 'Connection · unverified',
     kind: 'connection',
-    title: '12345 to 12309 at DDU',
+    title: 'Worked example at DDU',
     detail: 'Weather data is stale; cutoff estimate paused until refresh',
     value: 'Unavailable',
     verdict: 'unknown',
-    href: '/watch/?kind=connection&id=conn-12345',
+    href: '/connection/',
   },
   {
     id: 'air-practice',
@@ -203,6 +203,22 @@ export function getTodayFixture(state: TodayScreenState, placeLabel = 'Patna'): 
   const place = PLACE_OPTIONS.find((item) => item.label === placeLabel) ?? PLACE_OPTIONS[0];
 
   switch (state) {
+    case 'loading':
+      return {
+        fixtureLabel: 'Fixture: loading', dataMode: 'fixtures', place,
+        decision: {
+          eyebrow: 'Morning dispatch', headline: 'Loading your morning forecast…',
+          reason: `Checking visibility and timing for ${place.label}.`, historical: false,
+        },
+        conditions: [], watches: [], freshness: [],
+        curve: {
+          points: [], fogWindows: [], clearsAt: null, modeLabel: 'Loading', sourceLabel: 'Weather',
+          timestampLabel: 'Checking now', stale: false,
+        },
+        visibility: null,
+        primaryAction: { label: 'Refresh', kind: 'refresh' },
+        secondaryLink: { label: 'Check sources', href: '#sources' },
+      };
     case 'empty':
       return {
         fixtureLabel: 'Fixture: empty',

@@ -1,3 +1,5 @@
+import { requestSignal, tickBudget } from './tickBudget.ts';
+import { providerKey } from './providerKey.ts';
 import { createHash } from 'node:crypto';
 import { ist, time } from '../core/railTime.ts';
 import type { RailPair } from '../core/railTypes.ts';
@@ -24,19 +26,19 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   const cache = new Map<string,{until:number; run:Run}>();
   const pending = new Map<string,Promise<Run | null>>();
 
-  function context(refresh = false) {
-    const key = process.env.RAILRADAR_API_KEY?.trim();
+  async function context(refresh = false) {
+    const key = await providerKey('RAILRADAR_API_KEY');
     if (!key || state.halted) return null;
     const id = createHash('sha256').update(key).digest('hex');
     let budget = 2;
 
     async function request(number:string, token:string) {
       for (let attempt=0; attempt<2; attempt++) {
-        if (state.halted || budget <= 0 || !quota.reserve(id,Date.now())) return null;
+        if (tickBudget.getStore()?.aborted || state.halted || budget <= 0 || !quota.reserve(id,Date.now())) return null;
         budget--;
         try {
           const res = await fetch(`https://api.railradar.in/v1/trains/${encodeURIComponent(number)}/live`,{
-            method:'GET',headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(2000),redirect:'manual',
+            method:'GET',headers:{Authorization:`Bearer ${token}`},signal:requestSignal(2000),redirect:'manual',
           });
           if (res.status === 429) state.halted = true;
           quota.observe(id,Date.now(),res.headers);
@@ -79,7 +81,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
     const second = journey.onward.id;
     let unconfirmed = first;
     try {
-      const load = context(refresh);
+      const load = await context(refresh);
       const {interchange,transferDate,nextDay,walkMinutes,boardingBufferMinutes,visibilityMeters} = journey;
       const midnight = time(`${transferDate}T00:00+05:30`);
       const codes = [journey.origin,interchange,journey.destination].filter(s=>s !== undefined);
@@ -117,7 +119,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
 
   async function checkTrain(number:string) {
     try {
-      const run = await context()?.(number);
+      const run = await (await context())?.(number);
       return run && !state.halted ? nextStopPair(run,Date.now()) : null;
     } catch { return null; }
   }

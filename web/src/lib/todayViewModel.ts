@@ -13,10 +13,10 @@ export function buildTodayViewModel(
   // place supplies the label the screen shows.
   const place = resolvePlace(placeLabel);
   const fixture = { ...getTodayFixture(activeState, placeLabel), place };
-  const liveCurve = apiResult?.ok ? apiResult : null;
+  const liveCurve = activeState !== 'loading' && apiResult?.ok ? apiResult : null;
   const apiError = apiResult && !apiResult.ok ? apiResult.error : null;
 
-  const modeLabel = liveCurve
+  const modeLabel = activeState === 'loading' ? 'Loading' : liveCurve
     ? liveCurve.dataMode === 'live'
       ? 'Live forecast'
       : liveCurve.reading.assumed
