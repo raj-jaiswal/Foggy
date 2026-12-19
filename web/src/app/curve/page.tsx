@@ -40,10 +40,10 @@ export default function CurvePage() {
         </Link>
         <div className="flex items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="type-h1">48-hour fog curve</h1>
-            {result ? (
+            <h1 className="type-h1">{points.length === 48 ? '48-hour fog curve' : 'Fog curve'}</h1>
+            {curve ? (
               <p className="type-small text-ink/80">
-                {curve?.place?.label ?? 'Unavailable'} · IST{reading?.stale ? ' · Older forecast' : ''}
+                {curve.place.label} · {points.length} hours with data · IST{reading?.stale ? ' · Older forecast' : ''}
               </p>
             ) : null}
           </div>
@@ -54,6 +54,8 @@ export default function CurvePage() {
       <div className={`${pageContainerClass} py-10`}>
         {!result ? (
           <Skeleton />
+        ) : !curve ? (
+          <p className="type-body">Could not load the forecast. Check your connection and try again.</p>
         ) : (
           <div className="space-y-8">
             <VisibilityCurve
@@ -61,8 +63,8 @@ export default function CurvePage() {
               fogWindows={windows}
               clearsAt={curve?.clearsAt ?? null}
               modeLabel={curve?.dataMode === 'live' ? 'Live forecast' : 'Sample forecast'}
-              sourceLabel={`${reading?.source ?? 'unavailable'}${reading?.note ? ` · ${reading.note}` : ''}`}
-              timestampLabel={`Updated ${formatIstDateTime(reading?.fetchedAt ?? null)}`}
+              sourceLabel={`${curve.reading.source}${reading?.note ? ` · ${reading.note}` : ''}`}
+              timestampLabel={`Updated ${formatIstDateTime(curve.reading.fetchedAt)}`}
               stale={reading?.stale}
               errorMessage={result.ok ? null : result.error.message}
             />
@@ -74,10 +76,10 @@ export default function CurvePage() {
                   ['Sunrise', curve?.sunrise],
                   ['Sunset', curve?.sunset],
                 ] as const
-              ).map(([name, time]) => (
+              ).map(([name, time]) => time && (
                 <FrostCard key={name} className="space-y-1.5">
                   <dt className="type-label text-accent">{name}</dt>
-                  <dd className="type-data">{formatIstDateTime(time ?? null)}</dd>
+                  <dd className="type-data">{formatIstDateTime(time)}</dd>
                 </FrostCard>
               ))}
             </dl>
@@ -85,11 +87,16 @@ export default function CurvePage() {
             <FrostCard className="space-y-4">
               <section className="space-y-3">
                 <h2 className="type-h2">Fog windows</h2>
-                {!windows ? (
-                  <p className="type-body text-muted">Unavailable right now.</p>
-                ) : windows.length === 0 ? (
-                  <p className="type-body text-muted">No fog windows expected in the next 48 hours.</p>
-                ) : (
+                {!curve.clearsAt ? (
+                  <p className="type-body text-muted">
+                    {windows?.length || (curve.reading.value != null && curve.reading.value < 1000)
+                      ? 'The forecast does not give a fog clearance time.'
+                      : points.length === 48
+                        ? 'No fog expected in the next 48 hours.'
+                        : 'No fog expected in the available hours.'}
+                  </p>
+                ) : null}
+                {windows?.length ? (
                   <div className="space-y-3">
                     {windows.map((w) => (
                       <div
@@ -100,13 +107,13 @@ export default function CurvePage() {
                           {formatIstDateTime(w.start)} to {formatIstDateTime(w.end)}
                         </p>
                         <p className="type-small text-muted">
-                          Lowest visibility {w.worstMeters == null ? 'unavailable' : `${w.worstMeters} m`} at{' '}
+                          Lowest visibility {w.worstMeters} m at{' '}
                           {formatIstDateTime(w.worstAt)}
                         </p>
                       </div>
                     ))}
                   </div>
-                )}
+                ) : null}
               </section>
             </FrostCard>
 
@@ -118,7 +125,7 @@ export default function CurvePage() {
                   {points.map((p) => (
                     <div key={p.t} className="type-data-small flex flex-wrap justify-between gap-2 py-3">
                       <time dateTime={p.t}>{formatIstDateTime(p.t)}</time>
-                      <span>{p.meters} m · {p.band?.replace('_', ' ') ?? 'unavailable'}</span>
+                      <span>{p.meters} m · {p.band.replace('_', ' ')}</span>
                     </div>
                   ))}
                 </div>

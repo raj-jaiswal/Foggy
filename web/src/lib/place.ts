@@ -50,6 +50,11 @@ export function parsePlace(search: string): Place {
   return resolvePlace(label);
 }
 
+export function stationHref(place: Place): string {
+  const city = encodeURIComponent(place.cpcbCity || place.label);
+  return `/air/?city=${city}&lat=${place.lat}&lng=${place.lng}`;
+}
+
 /** Build the query string that carries a place between screens. */
 export function placeQuery(place: Place): string {
   const params = new URLSearchParams({

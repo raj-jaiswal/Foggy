@@ -10,6 +10,7 @@ import {
   fetchConnectionPreview,
   fetchDeparturePreview,
 } from '@/lib/api';
+import { stationHref } from '@/lib/place';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
 
@@ -215,7 +216,7 @@ export function WatchPreviewsRail({
           </div>
         </SnowHoverCard>
 
-        <SnowHoverCard href={`/air/?city=${encodeURIComponent(place.cpcbCity)}&lat=${place.lat}&lng=${place.lng}`}>
+        <SnowHoverCard href={stationHref(place)}>
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-0.5">
               <p className="type-h3">Browse local air stations</p>

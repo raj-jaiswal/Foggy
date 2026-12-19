@@ -13,6 +13,10 @@ export async function departureResponse(query: Record<string, string> = {},
   const { routeSource, deadline } = query;
   if ((routeSource === 'manual' || routeSource === 'osrm' || routeSource === 'mappls' ||
       (routeSource === 'fixture' && dataMode === 'fixtures')) && deadline) {
+    if (dataMode === 'live' && Date.parse(deadline) <= Date.now()) {
+      return {ok:false,error:{code:'INVALID_DEPARTURE',retryable:false,
+        message:'Choose a future arrival date and time in IST.'}};
+    }
     const allowances = {
       bufferMinutes: minutes(query.bufferMinutes),
       prepMinutes: minutes(query.prepMinutes),
@@ -39,7 +43,7 @@ export async function departureResponse(query: Record<string, string> = {},
     ok: false,
     error: {
       code: 'INVALID_DEPARTURE',
-      message: 'Supply a dated IST deadline (+05:30), positive routeMinutes, routeSource (manual, osrm, mappls or fixture in fixture mode), bufferMinutes and prepMinutes. Use nonnegative whole minutes.',
+      message: 'Enter a valid IST date and time, positive travel minutes or valid route coordinates, and nonnegative whole minutes for each allowance.',
       retryable: false,
     },
   };

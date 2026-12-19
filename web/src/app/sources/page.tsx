@@ -12,12 +12,20 @@ import {
   fetchConnectionPreview,
   fetchDeparturePreview,
   fetchFogCurve,
+  fetchHealth,
 } from '@/lib/api';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { parsePlace } from '@/lib/place';
 import { formatIstDateTime } from '@/lib/forecastText';
 
-type Source = { name: string; mode?: string; source?: string; fetched?: string | null };
+type Source = {
+  name: string;
+  badge?: string;
+  source?: string;
+  fetched?: string | null;
+  timeLabel?: string;
+  note?: string;
+};
 
 /** Show provenance without substituting a simulation clock for the last fetch. */
 export default function SourcesPage() {
@@ -26,18 +34,26 @@ export default function SourcesPage() {
     const controller = new AbortController();
     const { signal } = controller;
     const place = parsePlace(window.location.search);
+    const departure = fetchHealth(signal).then(async health => {
+      if (!health.ok || signal.aborted) return null;
+      const input = health.dataMode === 'live'
+        ? { ...DEPARTURE_SAMPLE_INPUT, routeSource: 'manual' as const, fogExtraMinutes: 0 }
+        : DEPARTURE_SAMPLE_INPUT;
+      const preview = await fetchDeparturePreview(input, signal);
+      return preview.ok ? { source: preview.routeSource, received: new Date().toISOString() } : null;
+    });
     Promise.all([
       fetchFogCurve(place.lat, place.lng, signal),
       fetchAirWindow(place.lat, place.lng, undefined, signal),
       fetchConnectionPreview(undefined, signal),
-      fetchDeparturePreview(DEPARTURE_SAMPLE_INPUT, signal),
+      departure,
     ]).then(([weather, air, rail, route]) => {
       if (signal.aborted) return;
       setRows([
         {
           name: 'Open-Meteo weather',
           ...(weather.ok && {
-            mode: weather.dataMode,
+            badge: weather.dataMode === 'live' ? 'Live' : 'Demo fixture',
             source: weather.reading?.source,
             fetched: weather.reading?.fetchedAt,
           }),
@@ -45,18 +61,25 @@ export default function SourcesPage() {
         {
           name: 'Open-Meteo Air Quality',
           ...(air.ok && {
-            mode: air.dataMode,
+            badge: !air.fetchedAt ? 'No forecast' : air.dataMode === 'live' ? 'Live' : 'Demo fixture',
             source: air.source,
             fetched: air.fetchedAt,
           }),
         },
         {
           name: 'Rail connection',
-          ...(rail.ok && { mode: rail.dataMode, source: rail.source }),
+          ...(rail.ok && (rail.source === 'unavailable' || rail.verdict === 'cannot confirm'
+            ? { badge: 'Idle', note: 'Enter a train pair and interchange to check a connection.' }
+            : { badge: 'Demo fixture', source: rail.source, fetched: rail.asOf, timeLabel: 'Example time' })),
         },
         {
           name: 'Departure route',
-          ...(route.ok && { mode: route.dataMode, source: route.routeSource }),
+          ...(route && {
+            badge: route.source === 'manual' ? 'Manual' : 'Demo fixture',
+            source: route.source === 'manual' ? 'Manual route estimate' : route.source,
+            fetched: route.received,
+            timeLabel: 'Preview received',
+          }),
         },
       ]);
     });
@@ -91,12 +114,16 @@ export default function SourcesPage() {
                 <FrostCard className="space-y-2.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 className="type-h3">{row.name}</h2>
-                    <span className="type-small font-medium text-accent">
-                      {row.mode === 'live' ? 'Live' : row.mode === 'fixtures' ? 'Demo fixture' : 'Unavailable'}
-                    </span>
+                    {row.badge && <span className="type-small font-medium text-accent">{row.badge}</span>}
                   </div>
-                  <p className="type-small text-text">Provider: {row.source ?? 'Unavailable'}</p>
-                  <p className="type-small text-muted">Last updated: {formatIstDateTime(row.fetched ?? null)}</p>
+                  {row.source && row.source !== 'unavailable' && (
+                    <p className="type-small text-text">Provider: {row.source}</p>
+                  )}
+                  <p className="type-small text-muted">
+                    {row.fetched
+                      ? `${row.timeLabel ?? 'Last updated'}: ${formatIstDateTime(row.fetched)}`
+                      : row.note ?? (row.source ? 'No update time was reported.' : 'Could not load this source. Try again later.')}
+                  </p>
                 </FrostCard>
               </li>
             ))}

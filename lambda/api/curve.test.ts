@@ -56,10 +56,33 @@ test('null gaps split windows and cannot prove clearance', () => {
   assert.ok(curve);
   assert.deepEqual(curve.points.map(p => p.meters), [0,400,1200]);
   assert.equal(curve.points[1].t, atHour(hour + 2));
-  assert.equal(curve.fogWindows.length, 2);
+  assert.deepEqual(curve.fogWindows.map(w => w.start), [atHour(hour + 2)]);
   assert.equal(curve.clearsAt, null);
   assert.equal(sample([100,200])?.clearsAt, null);
   assert.equal(sample([100,200,1000])?.clearsAt, atHour(hour + 2));
+});
+
+test('00:10 IST excludes yesterday and keeps the current hour and future fog', () => {
+  const stamp = '2026-12-20T00:10:00+05:30';
+  const hourly = {
+    time: ['2026-12-19T07:00','2026-12-20T00:00','2026-12-20T06:00','2026-12-22T00:00'],
+    visibility: [200,4000,600,100],
+  };
+  const curve = parseForecast({...forecast,hourly},place,stamp,'open-meteo',Date.parse(stamp));
+  assert.deepEqual(curve?.points.map(p => p.meters),[4000,600]);
+  assert.deepEqual(curve?.fogWindows.map(w => w.start),['2026-12-20T06:00:00+05:30']);
+});
+
+test('00:30 IST keeps exactly 48 hourly slots and only the fog in that interval', () => {
+  const stamp = '2026-12-20T00:30:00+05:30';
+  const time = Array.from({length:96}, (_,i) => new Date(Date.UTC(2026,11,19,i)).toISOString().slice(0,16));
+  const visibility = time.map((_,i) => [7,30,31,72].includes(i) ? 500 : 5000);
+  const curve = parseForecast({...forecast,hourly:{time,visibility}},place,stamp,'open-meteo',Date.parse(stamp));
+  assert.ok(curve);
+  assert.equal(curve.points.length,48);
+  assert.equal(curve.points[0].t,'2026-12-20T00:00:00+05:30');
+  assert.equal(curve.points[47].t,'2026-12-21T23:00:00+05:30');
+  assert.deepEqual(curve.fogWindows.map(w => [w.start,w.end]),[[curve.points[6].t,curve.points[7].t]]);
 });
 
 test('missing current hour stays null even with future coverage', () => {
@@ -124,6 +147,7 @@ test('live route uses the requested grid and retains live provenance on partial 
   const params = new URL(url).searchParams;
   assert.equal(params.get('latitude'), '25.5941');
   assert.equal(params.get('longitude'), '85.1376');
+  assert.equal(params.get('forecast_days'), '4');
   assert.equal(params.get('timezone'), 'Asia/Kolkata');
   assert.equal(params.get('hourly'), 'visibility,wind_speed_10m');
   assert.equal(params.get('wind_speed_unit'), 'kmh');
@@ -133,7 +157,7 @@ test('live route uses the requested grid and retains live provenance on partial 
   assert.equal(body.reading.value, null);
   assert.equal(body.score, null);
   assert.equal(body.scoreBand, null);
-  assert.equal(body.points.length, 47);
+  assert.equal(body.points.length, 47 - hour);
 });
 
 test('wind matches the current forecast hour across a visibility gap and requires km/h', () => {

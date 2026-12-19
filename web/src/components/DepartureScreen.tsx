@@ -35,6 +35,7 @@ export function DepartureScreen() {
   const apiBase = getApiBase();
 
   useEffect(() => {
+    setForm(prev => prev.deadlineDate ? prev : { ...prev, deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10) });
     if (!apiBase) return;
     const controller = new AbortController();
     fetchHealth(controller.signal).then((res) => {
@@ -70,7 +71,7 @@ export function DepartureScreen() {
     setSampleMismatch(false);
     setValidationError(null);
     setResult(null);
-    setForm(INITIAL_DEPARTURE_FORM);
+    setForm({ ...INITIAL_DEPARTURE_FORM, deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10) });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -143,12 +144,12 @@ export function DepartureScreen() {
                 ) : null}
               </div>
 
-              {isLiveMode || sampleMismatch ? (
+              {form.routeSource === 'fixture' && (isLiveMode || sampleMismatch) ? (
                 <StateBlock
                   variant="partial"
                   title="Sample inputs only work in demo mode"
-                  body="You're connected to live mode right now. Switch to manual entry or OSRM coordinates instead."
-                  action={form.routeSource === 'fixture' ? { label: 'Switch to manual entry', onClick: switchToManualEntry } : undefined}
+                  body="Switch to manual entry or enter both locations for OSRM."
+                  action={{ label: 'Switch to manual entry', onClick: switchToManualEntry }}
                 />
               ) : null}
 

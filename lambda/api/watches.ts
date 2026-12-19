@@ -128,7 +128,7 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
         if (!plan && mode === 'fixtures' && inputs.routeSource === 'osrm') {
           return await rejected(422,'ROUTE_UNAVAILABLE',routeUnavailable);
         }
-        if (!plan) return await rejected(422,'CANNOT_EVALUATE','No supported Departure plan. Watch was not saved.');
+        if (!plan) return await rejected(422,'CANNOT_EVALUATE','Check travel and prep minutes so the wake time is still ahead. If the forecast is missing, try again later.');
         watch = {id,kind:'departure',createdAt,inputs,plan,
           ...(mode === 'fixtures' ? {fixtureHistory:wakeHistory(ms,plan.wakeBy)} : {})};
       } else {
@@ -140,7 +140,7 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
           ? await liveConnection(JSON.stringify(inputs)) : evaluationResponse(JSON.stringify(inputs),mode);
         if (!evaluation.ok) return await rejected(400,evaluation.error.code,evaluation.error.message);
         if (evaluation.source === 'unavailable' || evaluation.verdict === 'unknown') {
-          return await rejected(422,'CANNOT_EVALUATE','No verified verdict. Watch was not saved.');
+          return await rejected(422,'CANNOT_EVALUATE','Check both train numbers, the interchange and the journey date before saving.');
         }
         watch = {id,kind:'connection',createdAt,inputs,verdict:{...evaluation,id}};
       }

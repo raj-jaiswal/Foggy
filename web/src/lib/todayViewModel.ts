@@ -44,13 +44,13 @@ export function buildTodayViewModel(
           unit: liveCurve.fogWindows.length === 1 ? 'window under 1,000 m' : 'windows under 1,000 m',
           provenance: liveCurve.clearsAt
             ? `Expected to clear around ${formatIstHour(liveCurve.clearsAt)} IST`
-            : 'Across the next 48 hours',
+            : liveCurve.points.length === 48 ? 'Across the next 48 hours' : 'Across the available forecast hours',
           muted: liveCurve.reading.stale,
         },
         {
           label: 'Forecast horizon',
           value: String(liveCurve.points.length),
-          unit: 'hours ahead',
+          unit: liveCurve.points.length === 48 ? 'hours ahead' : 'hours with data',
           provenance: `Updated ${formatIstDateTime(liveCurve.reading.fetchedAt)}`,
           muted: liveCurve.reading.stale,
         },

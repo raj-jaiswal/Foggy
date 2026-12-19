@@ -29,9 +29,7 @@ export function describeWatchError(
     return "This watch isn't saved on this device.";
   }
   if (status === 422 || code === 'CANNOT_EVALUATE') {
-    return isSave
-      ? 'No supported fixture plan or verdict is available to save in the current API mode.'
-      : 'No verified verdict is available in the current API mode.';
+    return fallback || 'Check the journey details and try again.';
   }
   if (status === 409 || code === 'REQUEST_ID_CONFLICT') {
     return 'This save request conflicted with a previous request ID. Try saving again.';

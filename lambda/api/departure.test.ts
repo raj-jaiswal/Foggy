@@ -54,6 +54,16 @@ test('each missing critical input returns validation error', async () => {
   }
 });
 
+test('live manual preview refuses elapsed deadlines but accepts a later time today', async t => {
+  process.env.DATA_MODE = 'live';
+  t.mock.method(Date,'now',() => Date.parse('2026-12-20T00:30:00+05:30'));
+  const manual = {...query,routeSource:'manual',routeMinutes:'30'};
+  const past = await request(manual);
+  assert.equal(past.statusCode,400);
+  assert.match(JSON.parse(past.body).error.message,/future arrival date and time/);
+  assert.equal((await request({...manual,deadline:'2026-12-20T09:00:00+05:30'})).statusCode,200);
+});
+
 test('fixture preview makes zero network requests and live rejects fixture provenance', async t => {
   const spy = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected network'); });
   process.env.DATA_MODE = 'fixtures';

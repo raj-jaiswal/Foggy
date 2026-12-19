@@ -50,7 +50,7 @@ export function DepartureResultCard({ preview }: { preview: DeparturePreviewOk }
       </div>
 
       <p className="type-small text-muted">
-        The calendar file includes an alarm at your wake time. Foggy itself sends no push notifications.
+        Foggy itself sends no push notifications.
       </p>
     </FrostCard>
   );

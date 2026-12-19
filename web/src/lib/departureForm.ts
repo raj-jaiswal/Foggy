@@ -13,9 +13,9 @@ export interface DepartureFormState extends RouteForm {
 
 export const INITIAL_DEPARTURE_FORM: DepartureFormState = {
   coords: emptyCoords,
-  deadlineDate: '2026-12-18',
+  deadlineDate: '',
   deadlineTime: '09:00',
-  routeMinutes: '',
+  routeMinutes: String(DEPARTURE_SAMPLE_INPUT.routeMinutes),
   parkAndWalkMinutes: '0',
   bufferMinutes: '10',
   prepMinutes: '45',
@@ -70,10 +70,15 @@ export function validateDepartureForm(
     };
   }
 
+  const deadline = `${form.deadlineDate}T${form.deadlineTime}:00+05:30`;
+  if (!(Date.parse(deadline) > Date.now())) {
+    return { ok: false, error: 'Choose a future arrival date and time in IST.' };
+  }
+
   return {
     ok: true,
     input: {
-      deadline: `${form.deadlineDate}T${form.deadlineTime}:00+05:30`,
+      deadline,
       ...route,
       parkAndWalkMinutes,
       bufferMinutes,

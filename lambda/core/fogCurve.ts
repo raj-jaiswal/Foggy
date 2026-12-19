@@ -5,7 +5,11 @@ const hour = 3600000;
 export { fogBand } from './fogBand.ts';
 
 /** Group consecutive fog hours. End is the last supported hour, never a clearance estimate. */
-export function summarize(points: VisibilityPoint[], at: number) {
+export function summarize(samples: VisibilityPoint[], at: number, live = true) {
+  const start = at - (at + 330 * 60000) % hour; // Current IST hour
+  const points = live
+    ? samples.filter(p => Date.parse(p.t) >= start && Date.parse(p.t) < start + 48 * hour)
+    : samples;
   const fogWindows: FogCurve['fogWindows'] = [];
   let current: VisibilityPoint | undefined;
   let clearsAt: string | null = null;
@@ -37,5 +41,6 @@ export function summarize(points: VisibilityPoint[], at: number) {
       }
     }
   }
-  return { current, fogWindows, clearsAt };
+  return { points, current, clearsAt,
+    fogWindows: live ? fogWindows.filter(w => Date.parse(w.end) > at) : fogWindows };
 }

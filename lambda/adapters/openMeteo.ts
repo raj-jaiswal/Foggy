@@ -25,18 +25,18 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
       record(raw.hourly_units).visibility !== 'm' || !Array.isArray(time) ||
       !Array.isArray(visibility) || time.length !== visibility.length) return null;
 
-  const points: VisibilityPoint[] = [];
+  const samples: VisibilityPoint[] = [];
   for (const [i, stamp] of time.entries()) {
     const t = localTime(stamp);
     const meters = visibility[i];
     if (!t?.endsWith(':00:00+05:30') || !Number.isFinite(meters) || meters < 0) continue;
-    if (t <= (points.at(-1)?.t ?? '')) return null;
+    if (t <= (samples.at(-1)?.t ?? '')) return null;
     const band = fogBand(meters);
-    if (band !== 'unknown') points.push({ t, meters, band });
+    if (band !== 'unknown') samples.push({ t, meters, band });
   }
   const at = source === 'fixture' ? Date.parse(fetchedAt) : now;
+  const { points, current, fogWindows, clearsAt } = summarize(samples, at, source === 'open-meteo');
   if (!points.some(p => Date.parse(p.t) + 3600000 > at)) return null;
-  const { current, fogWindows, clearsAt } = summarize(points, at);
   const index = current ? time.findIndex(stamp => localTime(stamp) === current.t) : -1;
   const wind = record(raw.hourly_units).wind_speed_10m === 'km/h' &&
     Array.isArray(winds) && winds.length === time.length ? winds[index] : null;
@@ -50,7 +50,7 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   const note = [
     source === 'fixture' ? 'Recorded Open-Meteo grid forecast.' : 'Open-Meteo grid forecast.',
     points.length < 48 ? 'Partial coverage.' : '',
-    current ? 'No air reading.' : 'Current hour unavailable.',
+    current ? 'No air reading.' : 'Current hour missing.',
     current && windKph === null ? 'No wind reading.' : '',
   ].filter(Boolean).join(' ');
   return {
@@ -65,7 +65,7 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
 // A single warm Lambda cache entry limits memory and never stores fixture data.
 let cache: { key: string; fetchedAt: string; raw: unknown } | undefined;
 
-/** Fetch a two-day grid forecast or return null when live data is unavailable. */
+/** Request enough calendar days for 48 hours even when the grid starts yesterday or return null when live data is unavailable. */
 export async function liveForecast(place: FogCurve['place']) {
   const key = [place.lat, place.lng].map(n => n.toFixed(3)).join(',');
   try {
@@ -74,7 +74,7 @@ export async function liveForecast(place: FogCurve['place']) {
     }
     const params = new URLSearchParams({
       latitude: String(place.lat), longitude: String(place.lng), hourly: 'visibility,wind_speed_10m', wind_speed_unit: 'kmh',
-      daily: 'sunrise,sunset', timezone: 'Asia/Kolkata', forecast_days: '2',
+      daily: 'sunrise,sunset', timezone: 'Asia/Kolkata', forecast_days: '4',
     });
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
       signal: requestSignal(8000), redirect: 'error',

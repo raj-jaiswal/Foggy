@@ -16,6 +16,7 @@ import {
 } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { fetchDeparturePreview, getApiBase } from '@/lib/api';
+import { parsePlace, type Place } from '@/lib/place';
 import { DEPARTURE_WATCH_DEFAULTS } from '@/lib/demoInputs';
 import { fetchWatchJson, createWatch, describeWatchError } from '@/lib/watchApi';
 
@@ -39,11 +40,14 @@ export function DepartureSetupScreen() {
   const [bufferInput, setBufferInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.bufferMinutes ?? 10));
   const [prepOverride, setPrepInput] = useState<string>();
   const [defaultPrep, setDefaultPrep] = useState(DEPARTURE_WATCH_DEFAULTS.prepMinutes ?? 45);
+  const [destination, setDestination] = useState<Place | null>();
   const prepInput = prepOverride ?? String(defaultPrep);
   useEffect(() => {
     const controller = new AbortController();
     fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(({ response }) => {
-      if (!controller.signal.aborted && response.ok) setDefaultPrep(response.settings.defaultPrepMinutes);
+      if (controller.signal.aborted) return;
+      if (response.ok) setDefaultPrep(response.settings.defaultPrepMinutes);
+      setDestination(response.ok && response.dataMode === 'live' ? parsePlace(window.location.search) : null);
     });
     return () => controller.abort();
   }, []);
@@ -123,6 +127,7 @@ export function DepartureSetupScreen() {
       outcome = await createWatch({
         kind: 'departure',
         ...(route.routeSource === 'osrm' ? route : { routeSource: 'manual' as const, routeMinutes: route.routeMinutes }),
+        ...(route.routeSource === 'manual' && destination ? { destLat: destination.lat, destLng: destination.lng } : {}),
         routeId: route.routeSource,
         deadline: DEPARTURE_WATCH_DEFAULTS.deadline,
         mode,
@@ -192,12 +197,14 @@ export function DepartureSetupScreen() {
               <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-line bg-bg/70 p-4">
                 <p className="type-label text-accent">Arrival target · next 09:00 IST</p>
                 <p className="type-small text-muted">
-                  The worked example uses the next 09:00 IST deadline only. You can edit the 26-minute travel time. For live forecasts, select OSRM and enter both locations.
+                  {destination
+                    ? `Manual travel time uses the forecast for ${destination.label}. For a different destination, select OSRM and enter both locations.`
+                    : 'The worked example uses the next 09:00 IST deadline only. You can edit the 26-minute travel time.'}
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} noValidate>
-                <fieldset disabled={saving || routing} className="min-w-0 space-y-5">
+                <fieldset disabled={saving || routing || destination === undefined} className="min-w-0 space-y-5">
                   <RouteFields
                     value={routeForm}
                     estimate={estimate}

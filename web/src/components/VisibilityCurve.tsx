@@ -45,7 +45,6 @@ interface CoordPoint {
   x: number;
   y: number;
   ms: number;
-  label: string;
 }
 
 function splitSegments(coords: CoordPoint[]): CoordPoint[][] {
@@ -77,7 +76,7 @@ export function VisibilityCurve({
     return (
       <section aria-label="Visibility curve" className="space-y-4">
         <div className="space-y-1">
-          <h2 className="type-h2">Visibility over the next 48 hours</h2>
+          <h2 className="type-h2">Visibility forecast</h2>
           <p className="type-small text-muted">
             {modeLabel} · {sourceLabel} · {timestampLabel}
           </p>
@@ -97,11 +96,10 @@ export function VisibilityCurve({
   const parsed = points.map((pt) => ({
     ms: Date.parse(pt.t),
     meters: pt.meters,
-    label: formatHour(pt.t),
   }));
 
   const minMs = parsed[0].ms;
-  const maxMs = parsed[parsed.length - 1].ms;
+  const maxMs = parsed[parsed.length - 1].ms + HOUR_MS; // Exclusive end of the last hourly slot.
   const spanMs = maxMs - minMs;
 
   const ceiling = Math.max(MAX_METERS, ...parsed.map((pt) => pt.meters));
@@ -109,7 +107,6 @@ export function VisibilityCurve({
     x: xForTime(pt.ms, minMs, spanMs),
     y: yForMeters(pt.meters, ceiling),
     ms: pt.ms,
-    label: pt.label,
   }));
 
   const segments = splitSegments(coords);
@@ -120,7 +117,7 @@ export function VisibilityCurve({
   const step = 12 * HOUR_MS;
   const offset = 5.5 * HOUR_MS;
   const ticks = [];
-  for (let ms = Math.ceil((minMs + offset) / step) * step - offset; ms <= maxMs; ms += step) {
+  for (let ms = Math.ceil((minMs + offset) / step) * step - offset; ms < maxMs; ms += step) {
     const local = new Date(ms + offset).toISOString();
     const hour = local.slice(11, 16);
     const day = hour === '00:00' ? `${local.slice(8, 10)}/${local.slice(5, 7)}` : '';
@@ -141,7 +138,7 @@ export function VisibilityCurve({
                 {clearsAt
                   ? `Fog expected to clear around ${formatHour(clearsAt)} IST`
                   : fogWindows?.length === 0
-                    ? 'Clear skies ahead — no fog windows expected'
+                    ? 'No fog windows in the available hours'
                     : `${modeLabel} · ${sourceLabel}`}
               </p>
             </div>
@@ -153,7 +150,7 @@ export function VisibilityCurve({
           <svg
             viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
             role="img"
-            aria-label={`Forecast visibility from ${coords[0].label} to ${coords[coords.length - 1].label}`}
+            aria-label={`Hourly visibility from ${points[0].t} through ${points[points.length - 1].t}`}
             className="block h-auto w-full overflow-visible"
           >
             <defs>

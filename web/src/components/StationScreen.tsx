@@ -13,7 +13,16 @@ import { fetchStations } from '@/lib/api';
 import { stationPlace } from '@/lib/fixtures';
 import { formatIstDateTime } from '@/lib/forecastText';
 
-const airWindow = { href: '/air/window/', label: 'Open Air Window' };
+function distanceLabel(meters: number) {
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+}
+
+function isStale(station: OpenAQStation | StationSnapshot, now: number) {
+  if ('stale' in station && station.stale) return true;
+  const time = 'pm25' in station ? station.pm25.time : station.updatedAt;
+  return !(Date.parse(time) >= now - 24 * 60 * 60 * 1000);
+}
+
 const directory = (query: string) => ({
   href: `/air/?${query}`,
   label: 'All air stations',
@@ -34,7 +43,7 @@ function StationList({
         variant="empty"
         title="No stations available."
         body={live ? 'CPCB has no station for this city yet.' : 'There are no station readings available for this city.'}
-        action={airWindow}
+        action={{ href: `/air/window/?${city}`, label: 'Open Air Window' }}
       />
     );
   }
@@ -142,7 +151,8 @@ function StationDetail({
   );
 }
 
-function OpenAQReadings({ stations, detail, query }: {
+function OpenAQReadings({ stations, detail, query, now }: {
+  now: number;
   stations: OpenAQStation[];
   detail: boolean;
   query: string;
@@ -151,13 +161,15 @@ function OpenAQReadings({ stations, detail, query }: {
     <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {stations.map((station) => {
         const { pm25, provider, owner } = station;
+        const stale = isStale(station, now);
         const content = (
           <div className="space-y-2">
             <h2 className="type-h3">{station.name}</h2>
+            {stale && <strong className="type-small text-ember-ink">Stale reading</strong>}
             <p className="type-small text-muted">OpenAQ, reported by {provider}, {owner}</p>
             <p className="type-data">PM2.5 {pm25.value} {pm25.unit}</p>
             <p className="type-small text-muted">
-              Measured {formatIstDateTime(pm25.time)} &middot; {station.distanceMeters} m away
+              Measured {formatIstDateTime(pm25.time)} &middot; {distanceLabel(station.distanceMeters)} away
             </p>
           </div>
         );
@@ -181,35 +193,52 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
   const lat = params.get('lat');
   const lng = params.get('lng');
   const query = new URLSearchParams(lat && lng ? { city, lat, lng } : { city }).toString();
+  const context = new URLSearchParams(query);
+  context.set('place', label);
+  const airWindow = { href: `/air/window/?${context}`, label: 'Open Air Window' };
   const id = detail ? params.get('id') ?? '' : undefined;
-  const [loaded, setLoaded] = useState<{ key: string; data: ApiResult<StationData> }>();
+  const [loaded, setLoaded] = useState<{ key: string; data: ApiResult<StationData>; now: number }>();
   const key = JSON.stringify([query, id]);
   const result = loaded?.key === key ? loaded.data : null;
   useEffect(() => {
     const controller = new AbortController();
     setLoaded(undefined);
     fetchStations(city, id, controller.signal, lat, lng).then((data) => {
-      if (!controller.signal.aborted) setLoaded({ key, data });
+      if (!controller.signal.aborted) setLoaded({ key, data, now: Date.now() });
     });
     return () => controller.abort();
   }, [city, id, lat, lng, key]);
 
+  const now = loaded?.now ?? 0;
+  const liveList = result?.ok && result.dataMode === 'live' && !detail;
+  const readings = (stale: boolean) => {
+    if (!result?.ok) return null;
+    const include = (s: OpenAQStation | StationSnapshot) => !liveList || isStale(s, now) === stale;
+    if (result.source === 'openaq') {
+      return <OpenAQReadings stations={result.stations.filter(include)} detail={detail} query={query} now={now} />;
+    }
+    return detail
+      ? <StationDetail city={query} live={result.source === 'CPCB'} station={result.stations[0]} />
+      : <StationList city={query} live={result.source === 'CPCB'} stations={result.stations.filter(include)} />;
+  };
+  const older = liveList ? result.stations.filter(s => isStale(s, now)).length : 0;
+
   return (
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
-        <Link href={detail ? directory(query).href : '/'} className={btnSecondaryClass}>
+        <Link href={detail ? directory(query).href : `/?${context}`} className={btnSecondaryClass}>
           <span className="foggy-icon" aria-hidden="true">arrow_back</span>
           <span>{detail ? directory(query).label : 'Back to Today'}</span>
         </Link>
         <div className="flex items-center justify-between gap-6">
           <div className="space-y-1">
             <h1 className="type-h1">{detail ? 'Station details' : `Air stations in ${label}`}</h1>
-            {result && result.ok && result.source !== 'unavailable' ? (
+            {result?.ok && result.source !== 'unavailable' ? (
               <p className="type-small text-ink/80">
                 {result.source === 'openaq'
                   ? 'Nearby PM2.5 readings via OpenAQ'
                   : result.source === 'CPCB'
-                  ? `Live CPCB stations in ${label} via data.gov.in`
+                  ? `CPCB stations in ${label} via data.gov.in`
                   : 'Sample stations and readings · CPCB scale'}
               </p>
             ) : null}
@@ -230,8 +259,6 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
             body="Air Window uses a model forecast instead."
             action={airWindow}
           />
-        ) : result.source === 'openaq' ? (
-          <OpenAQReadings stations={result.stations} detail={detail} query={query} />
         ) : (
           <div className="space-y-6">
             {result.source === 'CPCB' && (
@@ -241,10 +268,14 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
                 so Foggy shows reported values without claiming an AQI.
               </p>
             )}
-            {detail ? (
-              <StationDetail city={query} live={result.source === 'CPCB'} station={result.stations[0]} />
-            ) : (
-              <StationList city={query} live={result.source === 'CPCB'} stations={result.stations} />
+            {older > 0 && older === result.stations.length ? (
+              <p className="type-body">Only stale readings are available for {label}. No recent station data.</p>
+            ) : readings(false)}
+            {older > 0 && (
+              <details className="space-y-4">
+                <summary className="type-small cursor-pointer text-muted">Stale readings ({older})</summary>
+                {readings(true)}
+              </details>
             )}
           </div>
         )}

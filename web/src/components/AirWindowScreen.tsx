@@ -138,7 +138,7 @@ export function AirWindowScreen() {
         <AppBar placeLabel={place.label} onSelectPlace={choosePlace} />
 
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/" className={btnSecondaryClass}>
+          <Link href={`/?${placeQuery(place)}`} className={btnSecondaryClass}>
             <span className="foggy-icon" aria-hidden="true">arrow_back</span>
             <span>Back to Today</span>
           </Link>

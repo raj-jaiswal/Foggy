@@ -12,6 +12,7 @@ import {
   winterInputClass,
 } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
+import { parsePlace, placeQuery } from '@/lib/place';
 import { fetchWatchJson } from '@/lib/watchApi';
 
 const watches = (n: number) => `${n} saved ${n === 1 ? 'watch' : 'watches'}`;
@@ -26,6 +27,7 @@ function draft(settings: DeviceSettings) {
 
 export default function SettingsPage() {
   const [values, setValues] = useState<ReturnType<typeof draft> | null>(null);
+  const [home, setHome] = useState('/');
   const [count, setCount] = useState(0);
   const [memory, setMemory] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -46,6 +48,7 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (window.location.search) setHome(`/?${placeQuery(parsePlace(window.location.search))}`);
     const controller = new AbortController();
     fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(
       ({ response }) => {
@@ -106,7 +109,7 @@ export default function SettingsPage() {
   return (
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
-        <Link href="/" className={btnSecondaryClass}>
+        <Link href={home} className={btnSecondaryClass}>
           <span className="foggy-icon" aria-hidden="true">arrow_back</span>
           <span>Back to Today</span>
         </Link>

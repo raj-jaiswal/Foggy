@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { PixelFogMascot } from '@/components/winter/PixelDoodles';
 import { PLACE_OPTIONS } from '@/lib/fixtures';
-import { registerPlace, searchPlaces, type Place } from '@/lib/place';
+import { placeQuery, registerPlace, resolvePlace, searchPlaces, stationHref, type Place } from '@/lib/place';
 
 export interface AppBarProps {
   placeLabel: string;
@@ -13,6 +13,7 @@ export interface AppBarProps {
 
 /** Render the top bar with Foggy mascot, floating overlay place picker, and navigation. */
 export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
+  const place = resolvePlace(placeLabel);
   const [open, setOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -91,7 +92,7 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Link
-            href="/"
+            href={`/?${placeQuery(place)}`}
             className="inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-white/80 bg-white/80 px-3.5 py-1.5 shadow-sm backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <PixelFogMascot className="h-7 w-7" />
@@ -206,13 +207,13 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
 
         <nav aria-label="Primary" className="flex items-center gap-2">
           <Link
-            href="/air/"
+            href={stationHref(place)}
             className="inline-flex min-h-11 items-center rounded-xl border border-white/80 bg-white/75 px-4 type-small font-semibold text-ink backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Air stations
           </Link>
           <Link
-            href="/settings/"
+            href={`/settings/?${placeQuery(place)}`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/80 bg-white/75 px-4 type-small font-semibold text-ink backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <span aria-hidden="true" className="foggy-icon text-accent">

@@ -31,6 +31,14 @@ export function formatIstDateTime(iso: string | null): string {
   return `${IST_DATE_TIME.format(new Date(parsed))} IST`;
 }
 
+function windowLabel(window: FogCurve['fogWindows'][number]) {
+  const start = formatIstDateTime(window.start);
+  if (window.start === window.end) return start;
+  return window.start.slice(0, 10) === window.end.slice(0, 10)
+    ? `${start.slice(0, -4)}–${formatIstHour(window.end)} IST`
+    : `${start} to ${formatIstDateTime(window.end)}`;
+}
+
 /** Build the Today decision headline from a fetched FogCurve response. */
 export function forecastHeadline(curve: FogCurve): string {
   if (curve.reading.stale) {
@@ -40,27 +48,26 @@ export function forecastHeadline(curve: FogCurve): string {
     if (curve.reading.value !== null) {
       return `No fog under 1,000 m; visibility ${curve.reading.value.toLocaleString('en-IN')} m.`;
     }
-    return 'No fog windows in the 48-hour forecast.';
+    return 'No fog windows in the available hours.';
   }
   const firstWindow = curve.fogWindows[0];
-  if (curve.clearsAt) {
-    return `Fog clears by ${formatIstHour(curve.clearsAt)} IST.`;
-  }
   if (firstWindow) {
-    return `Fog expected ${formatIstHour(firstWindow.start)}–${formatIstHour(firstWindow.end)} IST.`;
+    return `Fog expected ${windowLabel(firstWindow)}.`;
   }
-  return 'Visibility dips below 1,000 m in the forecast.';
+  return curve.clearsAt
+    ? `Fog clears by ${formatIstDateTime(curve.clearsAt)}.`
+    : 'Visibility dips below 1,000 m in the forecast.';
 }
 
 /** Build a short supporting summary sentence from a fetched FogCurve response. */
 export function describeCurve(curve: FogCurve): string {
   if (curve.fogWindows.length === 0 && curve.clearsAt === null) {
-    return 'No fog windows under 1,000 m in the 48-hour forecast.';
+    return 'No fog windows under 1,000 m in the available hours.';
   }
   const firstWindow = curve.fogWindows[0];
   const windowText = firstWindow
-    ? `Fog window ${formatIstHour(firstWindow.start)}–${formatIstHour(firstWindow.end)} (worst ${firstWindow.worstMeters} m at ${formatIstHour(firstWindow.worstAt)}).`
-    : 'Visibility dips below 1,000 m in the 48-hour forecast.';
+    ? `Fog window ${windowLabel(firstWindow)} (worst ${firstWindow.worstMeters} m at ${formatIstHour(firstWindow.worstAt)}).`
+    : 'Visibility dips below 1,000 m in the forecast.';
   const clearText = curve.clearsAt ? ` Clears by ${formatIstHour(curve.clearsAt)}.` : '';
   return `${windowText}${clearText}`;
 }

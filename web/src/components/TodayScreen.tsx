@@ -156,10 +156,10 @@ export function TodayScreen() {
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="type-h3">Visibility forecast</h2>
                   <Link
-                    href={`/curve/?place=${encodeURIComponent(place.label)}`}
+                    href={`/curve/?${placeQuery(place)}`}
                     className="type-small font-semibold text-accent underline underline-offset-4 hover:text-accent-soft"
                   >
-                    See full 48-hour forecast &rarr;
+                    See full forecast &rarr;
                   </Link>
                 </div>
                 <VisibilityCurve
