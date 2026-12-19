@@ -164,6 +164,8 @@ test('the newest share pageUrl is stored and included in the notification',async
   let now=start;
   t.mock.method(Date,'now',()=>now);
   const store=new MemoryWatchStore();
+  process.env.SITE_URL='https://example.org';
+  t.after(()=>{delete process.env.SITE_URL;});
   const headers={'x-device-id':randomBytes(32).toString('base64url')};
   const owner=partitionFor(headers);
   assert.ok(owner);

@@ -10,6 +10,6 @@ export type ShareSnapshot = {
   | {kind: 'wake'; chance: null; wakeTime: string}
 );
 
-export type ShareCreated = ApiResult<{token:string; pageUrl:string; imageUrl:string}>;
+export type ShareCreated = ApiResult<{token:string; pageUrl?:string; imageUrl:string}>;
 export type ShareImage = ApiResult<{imageUrl:string}>;
 export type SharedCard = ApiResult<{snapshot:ShareSnapshot; imageUrl:string}>;

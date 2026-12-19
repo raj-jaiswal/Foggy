@@ -3,7 +3,7 @@ import { partitionFor } from './watches.ts';
 import type { WatchStore } from '../storage/watchStore.ts';
 import { sharesFor } from '../storage/shareStore.ts';
 import { lifetime, maxBytes, newToken, shareHash, snapshotFor } from '../core/share.ts';
-import { putImage } from '../adapters/shareImages.ts';
+import { putImage, signedImageUrl } from '../adapters/shareImages.ts';
 
 function send(statusCode:number, data:object) {
   return {statusCode,headers:{'content-type':'application/json','cache-control':'no-store'},
@@ -46,8 +46,10 @@ export async function shareResponse(event:ApiEvent, store:WatchStore|null) {
   if (!hash) return missing();
   if (!read && !owner) return error(401,'UNAUTHORIZED','A valid device token is required.');
   if (!store) return unavailable();
-  const site = process.env.SHARE_ORIGIN ?? 'http://127.0.0.1:3100';
-  const imageUrl = `${process.env.SHARE_ORIGIN ?? 'http://127.0.0.1:3101'}/share-images/${hash}.png`;
+  const site = process.env.SITE_URL?.trim().replace(/\/+$/, '');
+  const image = () => store.mode === 'memory'
+    ? `${process.env.SHARE_ORIGIN ?? 'http://127.0.0.1:3101'}/share-images/${hash}.png`
+    : signedImageUrl(hash);
   try {
     const shares = sharesFor(store);
     if (create && owner) {
@@ -56,7 +58,8 @@ export async function shareResponse(event:ApiEvent, store:WatchStore|null) {
       if (!watch) return missing();
       const now = Math.floor(Date.now()/1000);
       const mode = watch.kind === 'connection' ? watch.verdict.dataMode : watch.plan.dataMode;
-      const pageUrl=`${site}/s/?t=${token}`;
+      const pageUrl=site ? `${site}/s/?t=${token}` : undefined;
+      const imageUrl=await image();
       const saved = await shares.create(hash,{owner,mode,snapshot:snapshotFor(watch),expiresAt:now+lifetime},now,watch,pageUrl);
       if (!saved) return error(429,'RATE_LIMIT','Share limit reached. Try again next minute.');
       return send(201,{dataMode:mode,token,pageUrl,imageUrl});
@@ -64,11 +67,12 @@ export async function shareResponse(event:ApiEvent, store:WatchStore|null) {
     const entry = await shares.get(hash);
     if (!entry || !(entry.expiresAt > Date.now()/1000)) return missing();
     const dataMode = entry.mode;
-    if (read) return send(200,{dataMode,snapshot:entry.snapshot,imageUrl});
+    if (read) return send(200,{dataMode,snapshot:entry.snapshot,imageUrl:await image()});
     if (entry.owner !== owner) return missing();
     const png = pngBody(input.pngBase64);
     if (png === 'large') return error(413,'TOO_LARGE','The PNG exceeds 2 MB.');
     if (!png) return error(400,'BAD_INPUT','Invalid image. Upload a 1080 x 1350 PNG.');
+    const imageUrl=await image();
     if (!await putImage(store,hash,png,entry.expiresAt)) return error(409,'IMAGE_EXISTS','Image already uploaded.');
     return send(201,{dataMode,imageUrl});
   } catch { return unavailable(); }

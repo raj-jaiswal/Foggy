@@ -12,7 +12,7 @@ export interface ShareRecord {
 }
 
 export interface Shares {
-  create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl:string): Promise<boolean>;
+  create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl?:string): Promise<boolean>;
   get(hash:string):Promise<ShareRecord | undefined>;
 }
 
@@ -21,7 +21,7 @@ class MemoryShares implements Shares {
   private records = new Map<string,ShareRecord>();
   private counters = new Map<string,{minute:number; count:number}>();
 
-  async create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl:string) {
+  async create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl?:string) {
     const minute = Math.floor(now / 60);
     for (const [k,v] of this.counters) if (v.minute !== minute) this.counters.delete(k);
     for (const [k,v] of this.records) if (v.expiresAt <= now) this.records.delete(k);
@@ -41,7 +41,7 @@ const key = (hash:string) => ({pk:{S:'SHARE'},sk:{S:`SHARE#${hash}`}});
 export class DynamoShares implements Shares {
   constructor(private table:string, private client = new DynamoDBClient({})) {}
 
-  async create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl:string) {
+  async create(hash:string, entry:ShareRecord, now:number, watch:SavedWatch, pageUrl?:string) {
     const minute = Math.floor(now / 60);
     try {
       await this.client.send(new TransactWriteItemsCommand({TransactItems:[

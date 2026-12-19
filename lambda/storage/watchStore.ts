@@ -35,7 +35,7 @@ export class MemoryWatchStore implements WatchStore {
     return structuredClone(due.sort((a,b)=>Number(a.watch.nextCheckAt)-Number(b.watch.nextCheckAt)).slice(0,tickLimit));
   }
 
-  attachShare(partition:string,id:string,pageUrl:string) {
+  attachShare(partition:string,id:string,pageUrl?:string) {
     const watches=this.devices.get(partition);
     const current=watches?.get(id);
     if (!watches || !current) throw Error('Watch no longer exists');

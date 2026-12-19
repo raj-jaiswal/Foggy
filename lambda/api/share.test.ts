@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { MemoryWatchStore } from '../storage/watchStore.ts';
-import { localImage } from '../adapters/shareImages.ts';
+import { S3Client } from '@aws-sdk/client-s3';
+import { localImage, signedImageUrl } from '../adapters/shareImages.ts';
 import { lifetime, maxBytes, newToken, perMinute, shareHash } from '../core/share.ts';
 import { sharesFor } from '../storage/shareStore.ts';
 import { route } from './index.ts';
 
 process.env.DATA_MODE='fixtures';
 delete process.env.SHARE_BUCKET;
+process.env.SITE_URL='https://example.org/';
 const device=()=>randomBytes(32).toString('base64url');
 const secret=device();
 const connection={train1Id:'DEMO-IN',train2Id:'DEMO-OUT',serviceDate:'2026-12-18',
@@ -45,7 +47,7 @@ test('share uses canonical random tokens, hash lookup and exact seven-day expiry
   assert.notEqual(token,(await api.share(id)).token);
   const hash=createHash('sha256').update(token).digest('hex');
   assert.equal(shareHash(token),hash);
-  assert.ok(pageUrl.endsWith(`/s/?t=${token}`));
+  assert.equal(pageUrl,`https://example.org/s/?t=${token}`);
   assert.ok(imageUrl.endsWith(`/share-images/${hash}.png`));
   const record=await sharesFor(api.store).get(hash);
   assert.equal(record?.expiresAt,now/1000+7*86400);
@@ -115,4 +117,26 @@ test('creation limit is atomic, device-scoped and resets next minute',async t=>{
   await other.share(await other.create());
   clock+=60000;
   await api.share(watchId);
+});
+
+test('SITE_URL unset omits pageUrl and leaves the local memory image available',async()=>{
+  delete process.env.SITE_URL;
+  const api=client();
+  const id=await api.create();
+  const result=await api.share(id);
+  assert.equal('pageUrl' in result,false);
+  assert.match(result.imageUrl,/^http:\/\/127[.]0[.]0[.]1:3101\/share-images\/[a-f0-9]{64}[.]png$/);
+  assert.equal((await api.store.read((await sharesFor(api.store).get(shareHash(result.token) ?? ''))?.owner ?? '',id))?.pageUrl,undefined);
+});
+
+test('private share image is a seven-day S3 GET signed locally with offline credentials',async t=>{
+  process.env.SHARE_BUCKET='foggy-images-test';
+  const signer=new S3Client({region:'ap-south-1',credentials:{accessKeyId:'test',secretAccessKey:randomUUID()}});
+  t.after(()=>{signer.destroy();delete process.env.SHARE_BUCKET;});
+  const hash='a'.repeat(64);
+  const url=new URL(await signedImageUrl(hash,signer));
+  assert.equal(url.hostname,'foggy-images-test.s3.ap-south-1.amazonaws.com');
+  assert.equal(url.pathname,`/share/${hash}.png`);
+  assert.equal(url.searchParams.get('X-Amz-Expires'),'604800');
+  assert.ok(url.searchParams.has('X-Amz-Signature'));
 });

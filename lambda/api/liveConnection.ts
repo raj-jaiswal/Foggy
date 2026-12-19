@@ -4,6 +4,14 @@ import { railRadar } from '../adapters/railRadar.ts';
 import { evaluateConnection } from '../core/connectionEngine.ts';
 import { invalid, leg, validRequest } from './evaluateConnection.ts';
 
+export function liveMargin(result:{marginMinutes:number},interchange:string) {
+  const margin = Math.round(result.marginMinutes);
+  return {
+    marginMinutes:margin,
+    verdictLine:`${Math.abs(margin)} min ${margin < 0 ? 'short' : 'spare'} at ${interchange}.`,
+  };
+}
+
 function unknown(verdictLine:string) {
   return {
     ok:true, dataMode:'live', source:'unavailable', kind:'connection', verdict:'unknown',
@@ -39,15 +47,13 @@ export async function liveConnection(body:string | undefined, refresh = false): 
   const result = evaluateConnection(pair);
   if (result.verdict === 'unknown') return unknown(`Trains ${train1Id} and ${train2Id}: ${result.reason}`);
   const {incoming,onward} = pair;
-  const margin = result.marginMinutes;
   const labels = ['Timing','Delay','Interchange'];
   return {
     ok:true, dataMode:'live', source:'railradar', provider:'RailRadar', kind:'connection', id:null,
     computedAt:pair.asOf, leg1:leg(incoming,incoming.expectedArrival ?? null,null,'live'),
     leg2:leg(onward,null,onward.expectedDeparture ?? null,'live'),
-    interchange:{code:interchange,name:null}, walkMinutes, boardingBuffer, marginMinutes:margin,
+    interchange:{code:interchange,name:null}, walkMinutes, boardingBuffer, ...liveMargin(result,interchange),
     verdict:result.verdict, impossibleAt:result.impossibleAt,
-    verdictLine:`${Math.abs(margin)} min ${margin < 0 ? 'short' : 'spare'} at ${interchange}.`,
     score:result.score, scoreLabel:result.label, chance:result.score, chanceSource:'heuristic',
     reasons:result.reasons.map((detail,i)=>({label:labels[i],detail})),
     assumptions:['RailRadar stop predictions with the submitted walk and boarding allowances.'],

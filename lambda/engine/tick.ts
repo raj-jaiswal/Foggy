@@ -42,7 +42,7 @@ async function check(store:WatchStore,{partition,watch}:Due,send:Send) {
   // Keep the transition unacknowledged until the first tick outside quiet hours.
   const settings=await store.readSettings(partition) ?? defaults;
   if (inQuietHours(settings,Date.now())) return;
-  if (current.pageUrl) notice.body+=`\n${current.pageUrl}`;
+  if (process.env.SITE_URL?.trim() && current.pageUrl) notice.body+=`\n${current.pageUrl}`;
   try {
     await send(notice);
   } catch {

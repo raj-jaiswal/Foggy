@@ -147,7 +147,7 @@ The Lambda router calls providers through server-side adapters. The local runner
 
 ### HTTP API
 
-Use these paths directly on the local API. Prefix them with `/api` on the deployed site, for example `/api/health`.
+Use these paths directly on the local API. Use the same paths on the deployed HTTP API, for example `/health`.
 
 | Methods | Path | Purpose |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ Run from the repository root. The current Node test suite has **161 tests**.
 
 ## Deploying
 
-`FoggyStack` targets `ap-south-1`. Run commands from the repository root after `npm.cmd ci`. Deployment requires the AWS CLI, CDK CLI, a bootstrapped AWS environment, permission to create CloudFront distributions and the existing SES sender identity configured in `infra/lib/foggy-stack.ts`.
+`FoggyStack` targets `ap-south-1`. Run commands from the repository root after `npm.cmd ci`. Deployment requires the AWS CLI, CDK CLI, a bootstrapped AWS environment, and the existing SES sender identity configured in `infra/lib/foggy-stack.ts`.
 
 ### Check the infrastructure locally
 
@@ -194,7 +194,7 @@ npm.cmd run build:web
 cdk synth --quiet --no-lookups
 ```
 
-Build first because CDK packages `web/out/`. Synthesis requires no provider keys. The four parameter ARNs appear in the Lambda IAM policy. The template and Lambda environment contain no provider key values.
+The web build produces `web/out/` for the frontend host. CDK deploys only the backend. Synthesis requires no provider keys. The four parameter ARNs appear in the Lambda IAM policy. The template and Lambda environment contain no provider key values.
 
 ### Set up provider keys outside CDK
 
@@ -221,14 +221,15 @@ Confirm the notification recipient before deploying. To override the sender-addr
 npm.cmd run deploy
 ```
 
-The script installs the locked web dependencies, builds the static export and runs `cdk deploy --all`. The site deployment uploads the export, prunes obsolete site files and invalidates `/*`. Open the `FoggyStack.SiteUrl` output, then visit `/api/health` on that origin. Check for `ok: true`, `dataMode: live` and `storageMode: dynamodb`.
+The script builds the web export and deploys the backend. The stack prints `ApiUrl` and `TableName`. Open `/health` on the API origin to check the service.
+For a separately hosted frontend, set `NEXT_PUBLIC_API_BASE` to the deployed `ApiUrl` before building. The same-origin default is `/api`.
+Set `SITE_URL` to the frontend origin before deploying the API to include share page links in responses and emails.
 
 | Resource | Configuration |
 | --- | --- |
-| CloudFront | Serves static pages, forwards uncached `/api/*` requests after stripping `/api`, and routes `/share-images/*` to the image bucket. |
 | API Gateway and Lambda | 19 HTTP routes, one Node.js 22 router in live mode with 512 MB of memory and a 30-second timeout. |
 | DynamoDB | On-demand `Foggy` table with `pk`, `sk`, TTL on `expiresAt` and a `DueWatches` index on `kind` and `nextCheckAt`. |
-| S3 | Separate private site and share-image buckets. Images under `share/` have a seven-day lifecycle rule. |
+| S3 | Private share-image bucket with presigned GET links. Images under `share/` have a seven-day lifecycle rule. |
 | EventBridge and SES | The `FoggyStack` rule runs at `rate(10 minutes)`. SES send permissions are scoped to the imported identity. |
 
 ## Credits

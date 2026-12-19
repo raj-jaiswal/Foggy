@@ -20,6 +20,12 @@ function validNumber(value: string) {
   return typeof value === 'string' && /^[0-9A-Za-z][0-9A-Za-z _/-]{0,19}$/.test(value) &&
     /[0-9]/.test(value) && !value.startsWith('DEMO-');
 }
+// Only scheduled interchange times establish a connection. Predictions affect the margin later.
+export function checkTimetable(origin:string, arrival:string, onward:{id:string;to:string;scheduledDeparture:string}) {
+  const gap=time(onward.scheduledDeparture)-time(arrival);
+  return origin===onward.to || !(gap>0 && gap<86400000) ? {unconfirmed:onward.id} : null;
+}
+
 const status = { halted:false };
 
 export function createRailRadar(quota = new RailQuota(), state = status) {
@@ -103,10 +109,9 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
       if (!mapLeg(a,origin,interchange,true,now)) return {unconfirmed:first};
       const destination = journey.destination ?? b.stops[b.stops.length-1].stationCode;
       const onward = mapLeg(b,interchange,destination,false,now);
-      if (!onward || destination === origin ||
-          onward.serviceDate !== ist(midnight + (nextDay ? 86400000 : 0)).slice(0,10) ||
-          time(onward.scheduledDeparture) - time(incoming.scheduledArrival) >= 86400000 ||
-          time(onward.scheduledDeparture) <= time(incoming.scheduledArrival)) return {unconfirmed};
+      if (!onward || onward.serviceDate !== ist(midnight + (nextDay ? 86400000 : 0)).slice(0,10)) return {unconfirmed};
+      const rejected = checkTimetable(origin,incoming.scheduledArrival,onward);
+      if (rejected) return rejected;
       return {pair:{asOf:ist(now),origin,interchange,destination,transferDate,nextDay,incoming,onward,
         walkMinutes,boardingBufferMinutes,visibilityMeters,backups:[]}};
     } catch { return {unconfirmed}; }

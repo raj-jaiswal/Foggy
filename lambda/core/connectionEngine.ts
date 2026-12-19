@@ -85,7 +85,7 @@ export function evaluateConnection(pair: RailPair | null) {
   const allowance = walkMinutes + boardingBufferMinutes;
   const cutoff = expectedDeparture - allowance * minute;
   const marginMinutes = (cutoff - expectedArrival) / minute;
-  const model = estimate(marginMinutes, expectedIncomingDelay);
+  const model = estimate(predicted ? Math.round(marginMinutes) : marginMinutes, expectedIncomingDelay);
   const backup = model.verdict !== 'safe' && pair.backups?.find(b =>
     validLeg(b, interchange, destination) && b.id !== incoming.id && b.id !== onward.id &&
     b.serviceDate === onward.serviceDate &&

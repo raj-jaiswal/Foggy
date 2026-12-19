@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createRailRadar, railRadar } from '../adapters/railRadar.ts';
+import recorded from '../fixtures/railradar/recorded-ddu.json' with {type:'json'};
+import { mapLeg, parseRun } from '../adapters/railRadarParser.ts';
+import { liveMargin } from './liveConnection.ts';
+import { checkTimetable, createRailRadar, railRadar } from '../adapters/railRadar.ts';
 import { RailQuota } from '../adapters/railQuota.ts';
 import delayed from '../fixtures/railradar/railradar-delayed.json' with {type:'json'};
 import normal from '../fixtures/railradar/railradar-normal.json' with {type:'json'};
@@ -93,4 +96,47 @@ test('fixture response bytes match the three aligned DDU snapshots',async t=>{
     assert.equal(createHash('sha256').update(response.body).digest('hex'),hash);
   }
   assert.equal(spy.mock.callCount(),0);
+});
+
+// Unmodified field excerpts from rail.json (12301 live) and ddu.json (DDU station board).
+// The board gives the scheduled clock and departure day relative to the train's start date.
+function recordedPair(number:string) {
+  const {train,board}=recorded;
+  const run=parseRun(train,'12301');
+  assert.ok(run);
+  const arrival=mapLeg(run,run.stops[0].stationCode,board.station,true,Date.parse(board.timestamp));
+  assert.ok(arrival?.expectedArrival);
+  const row=board.trains.find(x=>x.train.number===number);
+  assert.ok(row);
+  const date=new Date(Date.parse(row.live.startDate)+(row.stop.departureDay-1)*86400000).toISOString().slice(0,10);
+  const onward={id:number,to:row.train.destination,scheduledDeparture:`${date}T${row.stop.departure}:00+05:30`};
+  return {
+    rejected:checkTimetable(arrival.from,arrival.scheduledArrival,onward),
+    arrival:arrival.expectedArrival, departure:row.live.expectedDepartureTime,
+    scheduledArrival:arrival.scheduledArrival, scheduledDeparture:onward.scheduledDeparture,
+  };
+}
+
+test('recorded 12301 to 12302 returns to the incoming origin and is unconfirmed',()=>{
+  const pair=recordedPair('12302');
+  assert.ok(pair.scheduledArrival<pair.scheduledDeparture);
+  assert.deepEqual(pair.rejected,{unconfirmed:'12302'});
+});
+
+test('a connection must exist in the timetable, not only because recorded 12141 is hours late',()=>{
+  const pair=recordedPair('12141');
+  assert.ok(pair.scheduledDeparture<pair.scheduledArrival);
+  assert.ok(Date.parse(pair.departure)-Date.parse(pair.arrival)>4*3600000);
+  assert.deepEqual(pair.rejected,{unconfirmed:'12141'});
+});
+
+test('recorded DDU predictions with seconds display a whole-minute margin in both fields',()=>{
+  const pair=recordedPair('12313');
+  assert.equal(pair.rejected,null);
+  assert.equal(pair.arrival,'2026-12-20T00:46:12+05:30');
+  const marginMinutes=(Date.parse(pair.departure)-Date.parse(pair.arrival))/60000-7;
+  assert.equal((Date.parse(pair.departure)-Date.parse(pair.arrival))/1000-7*60,1608);
+  assert.deepEqual(liveMargin({marginMinutes},recorded.board.station),{
+    marginMinutes:27,verdictLine:'27 min spare at DDU.',
+  });
 });

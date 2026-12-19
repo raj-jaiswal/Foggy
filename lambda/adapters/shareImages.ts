@@ -1,6 +1,19 @@
-// The Node.js Lambda runtime provides AWS SDK v3. Never load the S3 client in local memory mode.
-import { createRequire } from 'node:module';
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { WatchStore } from '../storage/watchStore.ts';
+
+let client:S3Client | undefined;
+function s3() {
+  client ??= new S3Client({});
+  return client;
+}
+
+export function signedImageUrl(hash:string, signer=s3()) {
+  const Bucket=process.env.SHARE_BUCKET;
+  if (!Bucket || !/^[a-f0-9]{64}$/.test(hash)) throw Error('Invalid share image configuration');
+  const command=new GetObjectCommand({Bucket,Key:`share/${hash}.png`});
+  return getSignedUrl(signer,command,{expiresIn:604800});
+}
 
 const images = new WeakMap<WatchStore, Map<string,{png:Buffer; expiresAt:number}>>();
 
@@ -23,9 +36,8 @@ export async function putImage(store:WatchStore, hash:string, png:Buffer, expire
     return true;
   }
   if (!Bucket) throw Error('Missing image bucket');
-  const { S3Client, PutObjectCommand } = createRequire(import.meta.url)('@aws-sdk/client-s3');
   try {
-    await new S3Client({}).send(new PutObjectCommand({
+    await s3().send(new PutObjectCommand({
       Bucket, Key:`share/${hash}.png`, Body:png, ContentType:'image/png',
       CacheControl:'no-store', IfNoneMatch:'*',
     }));
