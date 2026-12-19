@@ -16,3 +16,5 @@ dist/
 .railradar-usage.sqlite*
 /foggy-feature-list.pdf
 /foggy-antigravity-prompt.txt
+ddu.json
+rail.json
