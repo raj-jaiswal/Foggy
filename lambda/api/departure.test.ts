@@ -54,6 +54,17 @@ test('each missing critical input returns validation error', async () => {
   }
 });
 
+test('manual route minutes stop at 1440', async t => {
+  t.mock.method(Date,'now',() => Date.parse('2026-12-15T00:00:00+05:30'));
+  const manual = {...query,routeSource:'manual'};
+  assert.equal((await request({...manual,routeMinutes:'1440'})).statusCode,200);
+  for (const routeMinutes of ['1441','999999']) {
+    const response = await request({...manual,routeMinutes});
+    assert.equal(response.statusCode,400);
+    assert.match(JSON.parse(response.body).error.message,/1440 minutes/);
+  }
+});
+
 test('live manual preview refuses elapsed deadlines but accepts a later time today', async t => {
   process.env.DATA_MODE = 'live';
   t.mock.method(Date,'now',() => Date.parse('2026-12-20T00:30:00+05:30'));

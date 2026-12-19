@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { ShareAction } from '@/components/ShareAction';
 
 import type { ConnectionWatch, StorageMode } from '@foggy/types';
@@ -122,7 +123,7 @@ export function SavedWatchScreen() {
       <WinterHeroShell variant="compact">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/#saved-watches" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Saved watches</span>
           </Link>
           <Link href="/watch/connection/new/" className={btnSecondaryClass}>

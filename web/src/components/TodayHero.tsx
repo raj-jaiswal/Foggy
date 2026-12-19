@@ -2,6 +2,7 @@
 
 import type { FogCurve } from '@foggy/types';
 import Link from 'next/link';
+import { FogDemoNotice } from '@/components/FogDemoNotice';
 import { AppBar } from '@/components/AppBar';
 import { NumberBig } from '@/components/NumberBig';
 import { FrostCard } from '@/components/winter/FrostCard';
@@ -9,6 +10,7 @@ import { PixelLantern } from '@/components/winter/PixelDoodles';
 import { btnPrimaryClass, btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import type { TodayConditionItem } from '@/lib/fixtures';
+import { placeQuery, resolvePlace } from '@/lib/place';
 import { formatIstDateTime } from '@/lib/forecastText';
 
 export interface TodayHeroProps {
@@ -18,7 +20,7 @@ export interface TodayHeroProps {
   curveSourceLabel: string;
   curveTimestampLabel: string;
   fixtureLabel?: string;
-  isReplayMode: boolean;
+  isSynthetic: boolean;
   decisionEyebrow: string;
   decisionHeadline: string;
   decisionReason: string;
@@ -60,7 +62,7 @@ export function TodayHero({
   curveSourceLabel,
   curveTimestampLabel,
   fixtureLabel,
-  isReplayMode,
+  isSynthetic,
   decisionHeadline,
   decisionReason,
   historicalOrStale,
@@ -73,6 +75,7 @@ export function TodayHero({
 }: TodayHeroProps) {
   return (
     <WinterHeroShell variant="hero" className="space-y-8">
+      {isSynthetic && <FogDemoNotice />}
       <AppBar placeLabel={placeLabel} onSelectPlace={onSelectPlace} />
 
       <div className="space-y-3 pt-2">
@@ -86,7 +89,6 @@ export function TodayHero({
         <p className="type-small max-w-2xl text-ink/80">
           {modeLabel} · {curveSourceLabel} · {curveTimestampLabel}
           {fixtureLabel ? ` · ${fixtureLabel}` : ''}
-          {isReplayMode ? ' (Patna uses a recorded forecast; dense fog scenarios use sample data.)' : ''}
         </p>
       </div>
 
@@ -123,7 +125,7 @@ export function TodayHero({
               Check train transfer
             </Link>
             <Link
-              href={`/air/window/?place=${encodeURIComponent(placeLabel)}`}
+              href={`/air/window/?${placeQuery(resolvePlace(placeLabel))}`}
               className={btnSecondaryClass}
             >
               Best outdoor air

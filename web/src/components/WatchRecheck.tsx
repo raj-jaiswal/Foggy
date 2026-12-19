@@ -52,7 +52,7 @@ export function WatchRecheck({ watch, update }: { watch: SavedWatch; update: (ne
           </button>
         </div>
         <p className="type-small text-muted">
-          You can refresh once every three minutes.{live && ' Each check uses up to two RailRadar lookups.'}
+          Foggy re-checks your watch every ten minutes and saves the latest {watch.kind === 'departure' ? 'wake time' : 'verdict'} for you. You can refresh once every three minutes.{live && ' Each check uses up to two RailRadar lookups.'}
         </p>
         {(error || watch.lastRecheckMessage) && (
           <p role="status" className="type-body">{error || watch.lastRecheckMessage}</p>

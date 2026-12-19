@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { SettingsResponse, DepartureWatch, StorageMode, WakePlan } from '@foggy/types';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -97,7 +98,7 @@ export function DepartureSetupScreen() {
 
     const route = routeRequest(routeForm);
     if (!route || route.routeSource === 'fixture') {
-      setValidationError(routeForm.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter positive whole route minutes.');
+      setValidationError(routeForm.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.');
       return;
     }
     const parkAndWalkMinutes = parseWholeMinute(walkInput);
@@ -172,7 +173,7 @@ export function DepartureSetupScreen() {
       <WinterHeroShell variant="compact" className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/departure/" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Departure</span>
           </Link>
           <Link href="/" className={btnSecondaryClass}>Today</Link>
@@ -183,7 +184,7 @@ export function DepartureSetupScreen() {
             <p className="type-label text-ember-ink">Morning wake card</p>
             <h1 className="type-editorial">Plan a departure wake card</h1>
             <p className="type-body max-w-2xl text-ink/80">
-              Deployed watches are checked every ten minutes. Foggy emails the configured recipient at the first check after a wake time or a connection verdict change.
+              Foggy re-checks your watch every ten minutes and saves the latest wake time for you.
             </p>
           </div>
           <PixelMug className="hidden h-14 w-14 shrink-0 sm:block" />

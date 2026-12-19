@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { RailOption, WatchResponse } from '@foggy/types';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -169,7 +170,7 @@ function AlternativesScreen() {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href="/" className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="flex items-center justify-between gap-6">

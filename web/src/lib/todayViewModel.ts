@@ -17,18 +17,16 @@ export function buildTodayViewModel(
   const apiError = apiResult && !apiResult.ok ? apiResult.error : null;
 
   const modeLabel = activeState === 'loading' ? 'Loading' : liveCurve
-    ? liveCurve.dataMode === 'live'
-      ? 'Live forecast'
-      : liveCurve.reading.assumed
-        ? 'Sample fog demo'
-        : 'Recorded sample forecast'
+    ? liveCurve.reading.assumed
+      ? 'Synthetic fog demo'
+      : liveCurve.dataMode === 'live' ? 'Live forecast' : 'Recorded sample forecast'
     : apiError
       ? 'Forecast unavailable'
       : 'Sample demo';
 
   const curveSourceLabel = liveCurve
     ? liveCurve.reading.assumed
-      ? 'Synthetic example'
+      ? 'Simulated visibility'
       : 'Open-Meteo forecast'
     : fixture.curve.sourceLabel;
 
@@ -39,7 +37,7 @@ export function buildTodayViewModel(
   const conditions: TodayConditionItem[] = liveCurve
     ? [
         {
-          label: 'Foggy windows ahead',
+          label: liveCurve.reading.assumed ? 'Fog windows in this example' : 'Foggy windows ahead',
           value: String(liveCurve.fogWindows.length),
           unit: liveCurve.fogWindows.length === 1 ? 'window under 1,000 m' : 'windows under 1,000 m',
           provenance: liveCurve.clearsAt
@@ -48,9 +46,9 @@ export function buildTodayViewModel(
           muted: liveCurve.reading.stale,
         },
         {
-          label: 'Forecast horizon',
+          label: liveCurve.reading.assumed ? 'Scenario duration' : 'Forecast horizon',
           value: String(liveCurve.points.length),
-          unit: liveCurve.points.length === 48 ? 'hours ahead' : 'hours with data',
+          unit: liveCurve.reading.assumed ? 'hours' : liveCurve.points.length === 48 ? 'hours ahead' : 'hours with data',
           provenance: `Updated ${formatIstDateTime(liveCurve.reading.fetchedAt)}`,
           muted: liveCurve.reading.stale,
         },
@@ -63,7 +61,9 @@ export function buildTodayViewModel(
       : `Morning outlook · ${placeLabel}`
     : fixture.decision.eyebrow;
 
-  const decisionHeadline = liveCurve ? forecastHeadline(liveCurve) : fixture.decision.headline;
+  const decisionHeadline = liveCurve?.reading.assumed
+    ? `Dense fog now · ${liveCurve.reading.value} m visibility`
+    : liveCurve ? forecastHeadline(liveCurve) : fixture.decision.headline;
   const decisionReason = liveCurve
     ? describeCurve(liveCurve)
     : apiError
@@ -84,7 +84,7 @@ export function buildTodayViewModel(
         }
       : fixture.stateBanner;
 
-  const isReplayMode = liveCurve?.dataMode === 'fixtures' || apiError?.source === 'fixture';
+  const isSynthetic = liveCurve?.reading.assumed === true;
   const sourcesFreshness = apiBase
     ? [
         { label: 'Weather', time: liveCurve ? formatIstDateTime(liveCurve.reading.fetchedAt) : null },
@@ -108,7 +108,7 @@ export function buildTodayViewModel(
     decisionHeadline,
     decisionReason,
     stateBanner,
-    isReplayMode,
+    isSynthetic,
     sourcesFreshness,
     showRefreshPrimary,
   };

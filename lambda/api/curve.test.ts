@@ -174,27 +174,52 @@ test('wind matches the current forecast hour across a visibility gap and require
   }
 });
 
-test('synthetic Patna fog tracks the current IST hour and clears three hours later across midnight', async t => {
-  process.env.DATA_MODE = 'fixtures';
-  const clock = Date.parse('2027-01-02T23:15:00+05:30');
-  t.mock.method(Date, 'now', () => clock);
-  const spy = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected request'); });
-  const response = await handler({ ...event, queryStringParameters: { lat: '25.7000', lng: '85.2000' } });
-  assert.equal(response.statusCode, 200);
-  const curve = JSON.parse(response.body);
-  assert.equal(curve.reading.note, 'Synthetic fog demo. Not a real forecast.');
-  assert.equal(curve.reading.fetchedAt, new Date(clock).toISOString());
-  assert.equal(curve.points.length, 48);
-  assert.equal(curve.reading.value, 340);
-  assert.equal(curve.points[0].t, '2027-01-02T19:00:00+05:30');
-  assert.equal(curve.fogWindows.length, 1);
-  assert.ok(Date.parse(curve.fogWindows[0].start) <= clock && clock <= Date.parse(curve.fogWindows[0].end));
-  assert.deepEqual(curve.fogWindows[0], {
-    start: '2027-01-02T21:00:00+05:30', end: '2027-01-03T01:00:00+05:30',
-    worstAt: '2027-01-02T23:00:00+05:30', worstMeters: 340,
+for (const mode of ['fixtures', 'live']) {
+  test(`dense synthetic fog follows the IST clock in ${mode} mode without a provider`, async t => {
+    process.env.DATA_MODE = mode;
+    let clock = 0;
+    t.mock.method(Date, 'now', () => clock);
+    const spy = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected request'); });
+    for (let hour = 0; hour < 24; hour++) {
+      const start = Date.parse('2027-01-02T00:00:00+05:30') + hour * 3600000;
+      clock = start + 15 * 60000;
+      const response = await handler({ ...event, queryStringParameters: { lat: '25.7000', lng: '85.2000' } });
+      assert.equal(response.statusCode, 200);
+      const curve = JSON.parse(response.body);
+      assert.equal(curve.place.label, 'Fog demo (synthetic)');
+      assert.equal(curve.reading.assumed, true);
+      assert.equal(curve.reading.source, 'fixture');
+      assert.equal(curve.reading.note, 'Synthetic fog demo. Not a real forecast.');
+      assert.equal(curve.reading.fetchedAt, new Date(clock).toISOString());
+      assert.equal(curve.points.length, 48);
+      assert.equal(curve.reading.value, 190);
+      assert.equal(curve.points[0].band, 'dense');
+      assert.equal(Date.parse(curve.points[0].t), start);
+      assert.equal(Date.parse(curve.points[47].t), start + 47 * 3600000);
+      assert.deepEqual(curve.points.slice(0, 5).map((p: {meters: number}) => p.meters), [190, 140, 100, 100, 100]);
+      assert.equal(curve.fogWindows.length, 1);
+      assert.deepEqual(curve.fogWindows[0], {
+        start: curve.points[0].t, end: curve.points[8].t, worstAt: curve.points[2].t, worstMeters: 100,
+      });
+      assert.equal(Date.parse(curve.clearsAt), start + 9 * 3600000);
+      assert.equal(curve.score, 30);
+      assert.equal(curve.scoreBand, 'Heavy');
+    }
+    assert.equal(spy.mock.callCount(), 0);
   });
-  assert.equal(curve.clearsAt, '2027-01-03T02:00:00+05:30');
-  assert.equal(curve.score, 47);
-  assert.equal(curve.scoreBand, 'Fogged');
-  assert.equal(spy.mock.callCount(), 0);
+}
+
+test('Srinagar uses the live Open-Meteo grid and never the synthetic scenario', async t => {
+  process.env.DATA_MODE = 'live';
+  t.mock.method(Date, 'now', () => now);
+  const spy = t.mock.method(globalThis, 'fetch', async (_url: string) => Response.json(forecast));
+  const response = await handler({...event, queryStringParameters:{lat:'34.0857',lng:'74.8055'}});
+  const url = new URL(String(spy.mock.calls[0].arguments[0]));
+  assert.equal(url.hostname, 'api.open-meteo.com');
+  assert.equal(url.searchParams.get('latitude'), '34.0857');
+  assert.equal(url.searchParams.get('longitude'), '74.8055');
+  const curve = JSON.parse(response.body);
+  assert.equal(curve.place.label, 'Srinagar');
+  assert.equal(curve.reading.assumed, false);
+  assert.equal(curve.reading.source, 'open-meteo');
 });

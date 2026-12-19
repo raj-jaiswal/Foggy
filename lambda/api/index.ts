@@ -6,7 +6,7 @@ import type { WatchStore } from '../storage/watchStore.ts';
 import { type ApiEvent, watchResponse } from './watches.ts';
 import { liveConnection } from './liveConnection.ts';
 import { evaluationResponse } from './evaluateConnection.ts';
-import { PLACE_OPTIONS } from '../../packages/types/places.ts';
+import { FOG_DEMO, PLACE_OPTIONS, SRINAGAR } from '../../packages/types/places.ts';
 import { openaqStations } from '../adapters/openaq.ts';
 import { cpcbStations } from '../adapters/cpcb.ts';
 import { airStations } from '../fixtures/airStations.ts';
@@ -122,10 +122,11 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     const result = await airWindowResponse(place, event.queryStringParameters?.durationMinutes, dataMode);
     return json(result.ok ? 200 : 400, result);
   }
-  const live = dataMode === 'live';
-  const demo = !live && lat === 25.7 && lng === 85.2;
+  const demo = lat === FOG_DEMO.lat && lng === FOG_DEMO.lng;
+  const live = dataMode === 'live' && !demo;
   const fixture = demo ? fogDemo(Date.now()) : isPatna ? patna : null;
-  if (demo) place.label = 'Patna fog demo (synthetic)';
+  if (demo) place.label = FOG_DEMO.label;
+  if (lat === SRINAGAR.lat && lng === SRINAGAR.lng) place.label = SRINAGAR.label;
   const curve = live ? await liveForecast(place)
     : fixture && parseForecast(fixture.forecast, place, fixture.fetchedAt, 'fixture');
   if (demo && curve) {

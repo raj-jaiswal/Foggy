@@ -22,32 +22,44 @@ export function resolvePlace(label: string | null | undefined): Place {
   );
 }
 
-/**
- * Read a place from a query string. A searched place travels as label plus
- * coordinates, so a reload or a shared link keeps the same point; anything else
- * falls back to a built-in label.
- */
+function validLabel(label: string) {
+  return label.length <= 120 && /\p{L}/u.test(label) && /^[\p{L}\p{M}\p{N} .,'\u2019()&\u2013-]+$/u.test(label);
+}
+
+function coordinate(value: string | null, limit: number) {
+  if (!value || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value)) return null;
+  const n = Number(value);
+  return Math.abs(n) <= limit ? n : null;
+}
+
+/** Keep known shortcuts and fully specified search results. Repair broken shared URLs in place. */
 export function parsePlace(search: string): Place {
   const params = new URLSearchParams(search);
-  const label = params.get('place')?.trim();
-  const lat = Number(params.get('lat'));
-  const lng = Number(params.get('lng'));
-  const usable =
-    Boolean(label) &&
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lng) <= 180 &&
-    !(lat === 0 && lng === 0);
-  if (usable) {
-    return registerPlace({
-      label: label as string,
-      lat,
-      lng,
-      cpcbCity: params.get('city')?.trim() || (label as string),
-    });
+  const keys = ['place', 'city', 'lat', 'lng'];
+  const fallback = PLACE_OPTIONS[0];
+  if (!keys.some(key => params.has(key))) return fallback;
+
+  const label = params.get('place')?.trim() ?? '';
+  const city = params.get('city')?.trim() || label;
+  const known = PLACE_OPTIONS.find(p => p.label === label || p.cpcbCity === label);
+  const lat = coordinate(params.get('lat'), 90);
+  const lng = coordinate(params.get('lng'), 180);
+  if (keys.every(key => params.getAll(key).length <= 1) && validLabel(label) && validLabel(city)) {
+    if (known) {
+      const noCoords = !params.has('lat') && !params.has('lng');
+      if ((noCoords || (lat === known.lat && lng === known.lng)) &&
+          (!params.has('city') || city === known.cpcbCity)) return known;
+    } else if (lat !== null && lng !== null) {
+      return registerPlace({ label, lat, lng, cpcbCity: city });
+    }
   }
-  return resolvePlace(label);
+
+  if (typeof window !== 'undefined' && window.location.search === search) {
+    for (const key of keys) params.delete(key);
+    for (const [key, value] of new URLSearchParams(placeQuery(fallback))) params.set(key, value);
+    window.history.replaceState(window.history.state, '', `?${params}${window.location.hash}`);
+  }
+  return fallback;
 }
 
 export function stationHref(place: Place): string {

@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "material-symbols/rounded.css";
 
 @theme {
   --color-ink: #0C1A34;
@@ -184,25 +183,6 @@
   :where(.type-label, .type-data-small) {
     color: var(--color-muted);
   }
-}
-
-.foggy-icon {
-  font-family: "Material Symbols Rounded", sans-serif;
-  font-weight: 400;
-  font-style: normal;
-  font-size: 20px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
-  color: inherit;
-  user-select: none;
 }
 
 .bg-winter-sky {

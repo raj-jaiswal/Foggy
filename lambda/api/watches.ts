@@ -116,6 +116,9 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
           return await rejected(400,'BAD_INPUT','Supply Departure inputs without travel or fog overrides.');
         }
         if (inputs.routeSource) {
+          if (inputs.routeSource === 'manual' && inputs.routeMinutes > 1440) {
+            return await rejected(400,'BAD_INPUT','Enter a route time of at most 1440 minutes.');
+          }
           if (inputs.routeId !== inputs.routeSource ||
             (inputs.routeSource === 'manual' && (!Number.isSafeInteger(inputs.routeMinutes) || inputs.routeMinutes <= 0)) ||
             (inputs.routeSource === 'osrm' && !coordinates(inputs))) {

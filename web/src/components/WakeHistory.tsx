@@ -12,7 +12,7 @@ export function WakeHistory({ entries }: { entries?: WakeRecheck[] }) {
           <span className="type-small text-muted">Synthetic fixture history</span>
         </div>
         <p className="type-small text-muted">
-          These entries are synthetic. Deployed watches are checked every ten minutes, with email for a changed verdict or a wake time reached.
+          These entries are synthetic.
         </p>
         <ol className="divide-y divide-line">
           {entries.map((entry) => (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { AirWindowPreview, DeparturePreview } from '@foggy/types';
 import { useEffect, useRef, useState } from 'react';
 import { SnowHoverCard } from '@/components/winter/FrostCard';
@@ -10,7 +11,7 @@ import {
   fetchConnectionPreview,
   fetchDeparturePreview,
 } from '@/lib/api';
-import { stationHref } from '@/lib/place';
+import { placeQuery, stationHref } from '@/lib/place';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
 
@@ -144,9 +145,7 @@ export function WatchPreviewsRail({
                 </p>
               </div>
             </div>
-            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
-              arrow_forward
-            </span>
+            <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
           </div>
         </SnowHoverCard>
 
@@ -178,13 +177,11 @@ export function WatchPreviewsRail({
                 </p>
               </div>
             </div>
-            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
-              arrow_forward
-            </span>
+            <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
           </div>
         </SnowHoverCard>
 
-        <SnowHoverCard href={`/air/window/?place=${encodeURIComponent(place.label)}`}>
+        <SnowHoverCard href={`/air/window/?${placeQuery(place)}`}>
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="shrink-0 rounded-xl border border-safe/30 bg-safe-tint p-2">
@@ -210,9 +207,7 @@ export function WatchPreviewsRail({
                 </p>
               </div>
             </div>
-            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
-              arrow_forward
-            </span>
+            <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
           </div>
         </SnowHoverCard>
 
@@ -222,9 +217,7 @@ export function WatchPreviewsRail({
               <p className="type-h3">Browse local air stations</p>
               <p className="type-small text-muted">See reported station readings near {place.label}</p>
             </div>
-            <span className="foggy-icon shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
-              arrow_forward
-            </span>
+            <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
           </div>
         </SnowHoverCard>
       </div>

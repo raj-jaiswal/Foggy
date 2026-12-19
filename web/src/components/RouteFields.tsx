@@ -25,7 +25,7 @@ export function routeRequest(form: RouteForm) {
   const { routeSource, coords } = form;
   if (routeSource !== 'osrm') {
     const minutes = Number(form.routeMinutes);
-    if (!/^\d+$/.test(form.routeMinutes.trim()) || !Number.isSafeInteger(minutes) || minutes <= 0) return null;
+    if (!/^\d+$/.test(form.routeMinutes.trim()) || !Number.isSafeInteger(minutes) || minutes <= 0 || minutes > 1440) return null;
     return { routeSource, routeMinutes: minutes };
   }
   if (
@@ -100,6 +100,7 @@ export function RouteFields({
         <input
           type="number"
           min={1}
+          max={1440}
           step={1}
           inputMode="numeric"
           className={winterInputClass}

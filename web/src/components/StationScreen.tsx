@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { ApiResult, StationData, StationSnapshot, OpenAQStation } from '@foggy/types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -66,12 +67,7 @@ function StationList({
                 <p className="type-h2 tabular-nums">{s.aqi}</p>
                 <p className="type-small text-muted">{s.band}</p>
               </div>
-              <span
-                aria-hidden="true"
-                className="foggy-icon text-accent transition-transform group-hover:translate-x-1"
-              >
-                arrow_forward
-              </span>
+              <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
             </div>
           </SnowHoverCard>
         </li>
@@ -227,12 +223,12 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href={detail ? directory(query).href : `/?${context}`} className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>{detail ? directory(query).label : 'Back to Today'}</span>
         </Link>
         <div className="flex items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="type-h1">{detail ? 'Station details' : `Air stations in ${label}`}</h1>
+            {result && <h1 className="type-h1">{detail ? 'Station details' : `Air stations in ${label}`}</h1>}
             {result?.ok && result.source !== 'unavailable' ? (
               <p className="type-small text-ink/80">
                 {result.source === 'openaq'
@@ -249,7 +245,11 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
 
       <div className={`${pageContainerClass} py-10`}>
         {!result ? (
-          <StateBlock variant="loading" title="Loading air stations…" body="Checking local station readings." />
+          <section aria-busy="true" aria-label="Air stations" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {[0, 1, 2, 3].map(row => (
+              <div key={row} className="h-24 rounded-[var(--radius-card)] bg-skel" />
+            ))}
+          </section>
         ) : !result.ok ? (
           <StateBlock variant="error" title="Could not load stations." body={result.error.message} action={airWindow} />
         ) : result.source === 'unavailable' ? (

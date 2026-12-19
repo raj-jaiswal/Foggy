@@ -1,9 +1,10 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { PixelFogMascot } from '@/components/winter/PixelDoodles';
-import { PLACE_OPTIONS } from '@/lib/fixtures';
+import { FOG_DEMO, PLACE_OPTIONS } from '../../../packages/types/places';
 import { placeQuery, registerPlace, resolvePlace, searchPlaces, stationHref, type Place } from '@/lib/place';
 
 export interface AppBarProps {
@@ -110,13 +111,9 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
               aria-label={`Selected place: ${placeLabel}. Open place picker`}
               className="inline-flex min-h-11 min-w-11 items-center gap-1.5 rounded-xl border border-white/80 bg-white/80 px-3.5 text-left text-ink shadow-sm backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <span className="foggy-icon text-accent" aria-hidden="true">
-                location_on
-              </span>
+              <Icon name="pin" className="text-accent" />
               <span className="type-h3">{placeLabel}</span>
-              <span className="foggy-icon text-ink" aria-hidden="true">
-                {open ? 'expand_less' : 'expand_more'}
-              </span>
+              <Icon name={open ? 'up' : 'down'} className="text-ink" />
             </button>
 
             {open ? (
@@ -169,9 +166,7 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
                   onClick={locateMe}
                   className="flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-sm)] px-3 text-left type-small font-semibold text-ink transition-colors hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <span aria-hidden="true" className="foggy-icon text-accent">
-                    my_location
-                  </span>
+                  <Icon name="locate" className="text-accent" />
                   Use my location
                 </button>
                 {locationNote ? <p className="px-3 pb-2 type-small text-muted">{locationNote}</p> : null}
@@ -190,11 +185,11 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
                         selected ? 'bg-frost-tint font-semibold text-ink' : 'text-text hover:bg-bg'
                       }`}
                     >
-                      <span className="type-body">{option.label}</span>
+                      <span className={option === FOG_DEMO ? 'type-body font-semibold text-ember-ink' : 'type-body'}>
+                        {option.label}
+                      </span>
                       {selected ? (
-                        <span className="foggy-icon text-accent" aria-hidden="true">
-                          check
-                        </span>
+                        <Icon name="check" className="text-accent" />
                       ) : null}
                     </button>
                   );
@@ -216,9 +211,7 @@ export function AppBar({ placeLabel, onSelectPlace }: AppBarProps) {
             href={`/settings/?${placeQuery(place)}`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/80 bg-white/75 px-4 type-small font-semibold text-ink backdrop-blur-md transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span aria-hidden="true" className="foggy-icon text-accent">
-              settings
-            </span>
+            <Icon name="settings" className="text-accent" />
             <span>Settings</span>
           </Link>
         </nav>

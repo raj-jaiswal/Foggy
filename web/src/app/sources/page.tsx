@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/Skeleton';
@@ -51,9 +52,9 @@ export default function SourcesPage() {
       if (signal.aborted) return;
       setRows([
         {
-          name: 'Open-Meteo weather',
+          name: weather.ok && weather.reading.assumed ? 'Simulated visibility' : 'Open-Meteo weather',
           ...(weather.ok && {
-            badge: weather.dataMode === 'live' ? 'Live' : 'Demo fixture',
+            badge: weather.reading.assumed ? 'Synthetic fog demo' : weather.dataMode === 'live' ? 'Live' : 'Demo fixture',
             source: weather.reading?.source,
             fetched: weather.reading?.fetchedAt,
           }),
@@ -90,7 +91,7 @@ export default function SourcesPage() {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href="/" className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="flex items-start justify-between gap-6">

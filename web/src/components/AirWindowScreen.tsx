@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { AirWindowPreview, ApiResult } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -139,7 +140,7 @@ export function AirWindowScreen() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Link href={`/?${placeQuery(place)}`} className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Today</span>
           </Link>
           <p className="type-small text-ink/80">

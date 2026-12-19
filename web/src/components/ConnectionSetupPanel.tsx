@@ -121,7 +121,7 @@ export function ConnectionSetupPanel({
               {savedOutcome.watch.verdict.source === 'railradar'
                 ? 'RailRadar'
                 : savedOutcome.watch.verdict.fixtureCase}{' '}
-              transfer snapshot. Deployed watches are checked every ten minutes for verdict changes.
+              transfer snapshot. Foggy re-checks your watch every ten minutes and saves the latest verdict for you.
             </p>
             {savedOutcome.storageMode === 'memory' ? (
               <p className="type-small text-muted">

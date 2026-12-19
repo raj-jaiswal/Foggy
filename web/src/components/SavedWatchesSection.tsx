@@ -102,6 +102,9 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="type-h2">Your saved watches</h2>
+          {storageMode === 'dynamodb' && (
+            <p className="type-small text-muted">Foggy re-checks saved watches every ten minutes and saves the latest verdict or wake time for you.</p>
+          )}
           {storageMode === 'memory' ? (
             <p className="type-small text-muted">
               Kept in temporary memory for this session while the local server stays running.

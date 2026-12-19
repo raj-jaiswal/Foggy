@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { useRef, useState } from 'react';
 import type { ConnectionEvaluationRequest, ShareCreated, ShareImage } from '@foggy/types';
 import { createWatch, fetchWatchJson } from '@/lib/watchApi';
@@ -77,7 +78,7 @@ export function ShareAction({watchId,setup,wake,saveLive}:Props) {
     <div className="space-y-3">
       <span className="hidden" ref={icon}>{wake ? <PixelAlarm /> : <PixelTrain />}</span>
       <button type="button" className={btnSecondaryClass} onClick={share} disabled={busy}>
-        <span className="foggy-icon" aria-hidden="true">share</span>{busy ? 'Preparing card…' : 'Share'}
+        <Icon name="share" />{busy ? 'Preparing card…' : 'Share'}
       </button>
       {url && (
         <FrostCard className="space-y-3">

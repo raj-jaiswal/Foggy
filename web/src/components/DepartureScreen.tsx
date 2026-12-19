@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { ApiResult, DeparturePreview } from '@foggy/types';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -109,7 +110,7 @@ export function DepartureScreen() {
       <WinterHeroShell variant="compact" className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Today</span>
           </Link>
           <Link href="/watch/departure/new/" className={btnSecondaryClass}>

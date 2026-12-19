@@ -1,8 +1,10 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { ApiResult, FogCurve } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { FogDemoNotice } from '@/components/FogDemoNotice';
 import { Skeleton } from '@/components/Skeleton';
 import { VisibilityCurve } from '@/components/VisibilityCurve';
 import { FrostCard } from '@/components/winter/FrostCard';
@@ -34,8 +36,9 @@ export default function CurvePage() {
   return (
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
+        {reading?.assumed && <FogDemoNotice />}
         <Link href="/" className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="flex items-center justify-between gap-6">
@@ -62,7 +65,7 @@ export default function CurvePage() {
               points={points}
               fogWindows={windows}
               clearsAt={curve?.clearsAt ?? null}
-              modeLabel={curve?.dataMode === 'live' ? 'Live forecast' : 'Sample forecast'}
+              modeLabel={reading?.assumed ? 'Synthetic fog demo' : curve?.dataMode === 'live' ? 'Live forecast' : 'Sample forecast'}
               sourceLabel={`${curve.reading.source}${reading?.note ? ` · ${reading.note}` : ''}`}
               timestampLabel={`Updated ${formatIstDateTime(curve.reading.fetchedAt)}`}
               stale={reading?.stale}

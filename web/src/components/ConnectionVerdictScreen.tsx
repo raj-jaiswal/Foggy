@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { ShareAction } from '@/components/ShareAction';
 
 import type { ApiResult, ConnectionEvaluation } from '@foggy/types';
@@ -126,7 +127,7 @@ export function ConnectionVerdictScreen({ fixtureCase }: ConnectionVerdictScreen
       <WinterHeroShell variant="compact">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/watch/connection/new/" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to setup</span>
           </Link>
           <Link href="/" className={btnSecondaryClass}>Today</Link>

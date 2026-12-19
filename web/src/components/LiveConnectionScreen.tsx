@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { ShareAction } from '@/components/ShareAction';
 
 import type { ApiResult, ConnectionEvaluation, LiveConnectionEvaluation, TrainLeg } from '@foggy/types';
@@ -57,6 +58,8 @@ export function LiveConnectionScreen() {
   const [result, setResult] = useState<ApiResult<ConnectionEvaluation> | null>(null);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
+  const [todayIst] = useState(() => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+  const [dateError, setDateError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
@@ -113,7 +116,7 @@ export function LiveConnectionScreen() {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href="/" className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="flex items-center justify-between gap-6">
@@ -151,7 +154,24 @@ export function LiveConnectionScreen() {
                   </label>
                   <label className="type-small block space-y-1.5">
                     <span className="type-label block">Transfer date at interchange (IST)</span>
-                    <input type="date" name="serviceDate" className={winterInputClass} required />
+                    <input
+                      type="date"
+                      name="serviceDate"
+                      className={winterInputClass}
+                      required
+                      defaultValue={todayIst}
+                      aria-invalid={!!dateError}
+                      aria-describedby={dateError ? 'transfer-date-error' : undefined}
+                      onInvalid={(event) => {
+                        event.preventDefault();
+                        setDateError('Transfer date is required.');
+                        event.currentTarget.focus();
+                      }}
+                      onChange={(event) => {
+                        if (event.currentTarget.value) setDateError('');
+                      }}
+                    />
+                    {dateError && <span id="transfer-date-error" className="type-small block text-blocked">{dateError}</span>}
                   </label>
                   <div className="grid grid-cols-2 gap-4">
                     <label className="type-small min-w-0 space-y-1.5">
@@ -173,6 +193,12 @@ export function LiveConnectionScreen() {
               </form>
             </FrostCard>
           </div>
+
+          {dateError && (
+            <div role="alert">
+              <StateBlock variant="error" title="Could not check connection" body={dateError} />
+            </div>
+          )}
 
           {result && (
             <div className="space-y-5">

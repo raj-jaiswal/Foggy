@@ -38,7 +38,7 @@ export function TodayScreen() {
   const [placeLabel, setPlaceLabel] = useState<string>(PLACE_OPTIONS[0].label);
   const [retryCount, setRetryCount] = useState(0);
   const [debugParam, setDebugParam] = useState<string | null>(null);
-  const [apiLoading, setApiLoading] = useState(false);
+  const [apiLoading, setApiLoading] = useState(true);
   const [apiResult, setApiResult] = useState<ApiResult<FogCurve> | null>(null);
   const [healthMode, setHealthMode] = useState<'fixtures' | 'live' | null>(null);
   const reducedMotion = useReducedMotion();
@@ -52,6 +52,10 @@ export function TodayScreen() {
 
   const choosePlace = (label: string) => {
     const next = resolvePlace(label);
+    if (next.label !== placeLabel) {
+      setApiResult(null);
+      setApiLoading(Boolean(apiBase && !forcedDebugState));
+    }
     setPlaceLabel(next.label);
     window.history.replaceState(null, '', `?${placeQuery(next)}`);
   };
@@ -123,7 +127,7 @@ export function TodayScreen() {
         fixtureLabel={
           process.env.NODE_ENV === 'development' && forcedDebugState ? vm.fixture.fixtureLabel : undefined
         }
-        isReplayMode={vm.isReplayMode}
+        isSynthetic={vm.isSynthetic}
         decisionEyebrow={vm.decisionEyebrow}
         decisionHeadline={vm.decisionHeadline}
         decisionReason={vm.decisionReason}
@@ -189,13 +193,12 @@ export function TodayScreen() {
               <section id="sources" aria-label="Sources and provenance" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="type-h3">Where this data comes from</h2>
-                  <Link href={`/sources/?place=${encodeURIComponent(place.label)}`} className={btnSecondaryClass}>
+                  <Link href={`/sources/?${placeQuery(place)}`} className={btnSecondaryClass}>
                     Check all sources
                   </Link>
                 </div>
                 <p className="type-small max-w-3xl text-muted">
-                  {vm.modeLabel} · {vm.curveSourceLabel} · {vm.curveTimestampLabel}. Deployed watches are checked every ten minutes.
-                  Foggy emails the configured recipient when a verdict changes or a wake time is reached.
+                  {vm.modeLabel} · {vm.curveSourceLabel} · {vm.curveTimestampLabel}. Foggy re-checks saved watches every ten minutes and saves the latest verdict or wake time for you.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
                   {vm.sourcesFreshness.map((item) => (

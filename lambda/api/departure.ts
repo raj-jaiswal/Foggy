@@ -35,6 +35,8 @@ export async function departureResponse(query: Record<string, string> = {},
       }};
       routeMinutes = estimate;
     }
+    if (routeMinutes > 1440) return {ok:false,error:{code:'INVALID_DEPARTURE',retryable:false,
+      message:'Enter a route time of at most 1440 minutes.'}};
     const input: DepartureInput = {deadline,routeSource,routeMinutes,...allowances};
     const preview = previewDeparture(input);
     if (preview) return { ok: true, dataMode, ...preview };

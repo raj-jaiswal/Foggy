@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { ShareAction } from '@/components/ShareAction';
 
 import type { DepartureWatch, StorageMode } from '@foggy/types';
@@ -144,7 +145,7 @@ export function WakeCardScreen() {
       <WinterHeroShell variant="compact">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/#saved-watches" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Saved watches</span>
           </Link>
           <Link href="/watch/departure/new/" className={btnSecondaryClass}>
@@ -240,15 +241,13 @@ export function WakeCardScreen() {
 
             <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
               <FrostCard className="space-y-3 lg:col-span-7">
-                <section aria-label="Arithmetic" className="space-y-3">
+                <section aria-label="Travel and preparation" className="space-y-3">
                   <h2 className="type-h3">How this schedule was built</h2>
-                  <ol className="space-y-2.5 pt-1">
-                    {watch.plan.arithmetic.map((line) => (
-                      <li key={line} className="rounded-[var(--radius-sm)] bg-bg/70 px-3.5 py-2.5 type-data-small text-ink">
-                        {line}
-                      </li>
-                    ))}
-                  </ol>
+                  <p className="type-body text-ink">
+                    {watch.plan.travelMinutes} min {watch.plan.mode === 'car' ? 'drive' : 'ride'},{' '}
+                    {watch.plan.parkAndWalkMinutes} min parking and walking, {watch.plan.bufferMinutes} min buffer,{' '}
+                    {watch.plan.prepMinutes} min to get ready.
+                  </p>
                 </section>
               </FrostCard>
 
@@ -257,8 +256,9 @@ export function WakeCardScreen() {
                   <h2 className="type-h3">Fog &amp; route details</h2>
                   <div className="space-y-2.5 pt-1">
                     <p className="type-small text-ink">
-                      Fog level: {watch.plan.fogBand} (×{watch.plan.fogMultiplier}, +
-                      {watch.plan.fogExtraMinutes} min extra cushion)
+                      {watch.plan.fogExtraMinutes
+                        ? `Travel time includes ${watch.plan.fogExtraMinutes} extra minutes for fog.`
+                        : 'No extra travel time was added for fog.'}
                     </p>
                     <p className="type-small text-muted">
                       {watch.plan.dataMode === 'live' ? 'Forecast' : 'Sample'} visibility:{' '}
@@ -269,9 +269,7 @@ export function WakeCardScreen() {
                         ` at ${formatIstHour(watch.plan.visibilityAtDeparture.validAt)} IST`}
                     </p>
                     <p className="type-small text-muted">
-                      Route: {routeLabel(watch.plan.routeSource)}. Base drive {watch.plan.freeFlowSeconds} s →{' '}
-                      {watch.plan.baseMinutes} min ({watch.plan.mode} ×{watch.plan.modeMultiplier}) →{' '}
-                      {watch.plan.travelMinutes} min total travel.
+                      {routeLabel(watch.plan.routeSource)} · {watch.plan.baseMinutes} min before fog adjustments.
                     </p>
                   </div>
                 </section>

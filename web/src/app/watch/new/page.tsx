@@ -1,3 +1,4 @@
+import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 import { SnowHoverCard } from '@/components/winter/FrostCard';
 import { PixelAirBreeze, PixelMug, PixelTrain } from '@/components/winter/PixelDoodles';
@@ -31,7 +32,7 @@ export default function NewWatchPage() {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href="/" className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="space-y-1">
@@ -62,12 +63,7 @@ export default function NewWatchPage() {
                 </div>
                 <div className="flex items-center gap-1.5 type-small font-semibold text-accent">
                   <span>Open</span>
-                  <span
-                    aria-hidden="true"
-                    className="foggy-icon transition-transform group-hover:translate-x-1"
-                  >
-                    arrow_forward
-                  </span>
+                  <Icon name="forward" className="transition-transform group-hover:translate-x-1" />
                 </div>
               </div>
             </SnowHoverCard>

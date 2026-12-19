@@ -234,7 +234,7 @@ export function VisibilityCurve({
             })}
 
             {[
-              { label: '1,000 m', y: y1000, labelY: Math.min(y1000, y500 - 20) },
+              { label: '1,000 m', y: y1000, labelY: Math.min(y1000, y500 - 38) },
               { label: '500 m', y: y500, labelY: y500 },
             ].map(({ label, y, labelY }) => (
               <g key={label} stroke="var(--color-ember-ink)" strokeWidth="1.75">
@@ -264,12 +264,7 @@ export function VisibilityCurve({
                   fontFamily="var(--font-mono)"
                   textAnchor="middle"
                 >
-                  {hour}
-                  {day && (
-                    <tspan x={x} dy="19">
-                      {day}
-                    </tspan>
-                  )}
+                  {day || hour}
                 </text>
               </g>
             ))}

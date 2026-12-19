@@ -47,7 +47,7 @@ export function validateDepartureForm(
   if (!route) {
     return {
       ok: false,
-      error: form.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter positive whole route minutes.',
+      error: form.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.',
     };
   }
   const parkAndWalkMinutes = parseWholeMinute(form.parkAndWalkMinutes);

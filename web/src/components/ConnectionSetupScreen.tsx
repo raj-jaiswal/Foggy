@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { ApiResult, ConnectionEvaluation, ConnectionWatch, StorageMode } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -129,7 +130,7 @@ export function ConnectionSetupScreen() {
       <WinterHeroShell variant="compact" className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/connection/" className={btnSecondaryClass}>
-            <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+            <Icon name="back" />
             <span>Back to Connection</span>
           </Link>
           <Link href="/" className={btnSecondaryClass}>Today</Link>

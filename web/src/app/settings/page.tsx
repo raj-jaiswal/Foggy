@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import type { ClearWatchesResponse, DeviceSettings, SettingsResponse } from '@foggy/types';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -110,14 +111,14 @@ export default function SettingsPage() {
     <main className="w-full">
       <WinterHeroShell variant="compact" className="space-y-4">
         <Link href={home} className={btnSecondaryClass}>
-          <span className="foggy-icon" aria-hidden="true">arrow_back</span>
+          <Icon name="back" />
           <span>Back to Today</span>
         </Link>
         <div className="flex items-start justify-between gap-6">
           <div className="space-y-2">
             <h1 className="type-h1">Your preferences</h1>
             <p className="type-body max-w-2xl text-ink/85">
-              Deployed watches are checked every ten minutes. Foggy emails the configured recipient when a connection verdict changes or a wake time is reached.
+              Foggy re-checks saved watches every ten minutes and saves the latest verdict or wake time for you.
             </p>
             {memory && (
               <p className="type-small text-muted">
@@ -174,7 +175,7 @@ export default function SettingsPage() {
                         <legend className="type-h3">
                           Quiet hours <span className="type-small text-muted">(IST)</span>
                         </legend>
-                        <p className="type-small text-muted">Email waits for the first check after quiet hours. Set equal times to allow email all day.</p>
+                        <p className="type-small text-muted">Checks continue during quiet hours. Set both times to the same value to turn quiet hours off.</p>
                         <div className="mt-3 grid grid-cols-2 gap-4">
                           <label className="type-small min-w-0 space-y-1.5">
                             <span className="type-label block">Start</span>
