@@ -9,7 +9,12 @@ export function fogDemo(now: number) {
   const days = [...new Set(time.map(t => t.slice(0, 10)))];
   // Dense now, thickening for two hours before a plateau and gradual dispersal.
   const event = [190, 140, 100, 100, 100, 150, 280, 490, 820, 1250, 2100, 3600, 5000];
-  const visibility = time.map((_, i) => event[i] ?? 6000);
+  const clearHours = [
+    5680, 6290, 6810, 7240, 7620, 8040, 8470, 8780, 8890, 8760, 8510, 8130,
+    7680, 7170, 6590, 6030, 5520, 5140, 4820, 4510, 4250, 4110, 4160, 4380,
+    4720, 5190, 5760, 6370, 6930, 7410, 7750, 7960, 8040, 7980, 7800,
+  ];
+  const visibility = [...event, ...clearHours];
   const wind = visibility.map(m => m < 200 ? 1 : m < 500 ? 1.5 : m < 1000 ? 2 : m < 3000 ? 4 : 6);
   return {
     fetchedAt: new Date(now).toISOString(),
