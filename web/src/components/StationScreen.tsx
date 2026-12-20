@@ -219,9 +219,9 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
             {result?.ok && result.source !== 'unavailable' ? (
               <p className="type-small text-ink/80">
                 {result.source === 'openaq'
-                  ? 'Nearby PM2.5 readings via OpenAQ'
+                  ? `Nearby PM2.5 readings via OpenAQ${detail ? '' : ' · Nearest first'}`
                   : result.source === 'CPCB'
-                  ? `CPCB stations in ${label} via data.gov.in`
+                  ? `CPCB stations in ${label} via data.gov.in${detail ? '' : ' · Reported order'}`
                   : 'Sample stations and readings · CPCB scale'}
               </p>
             ) : null}

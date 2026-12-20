@@ -10,7 +10,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ConnectionVerdictView } from '@/components/ConnectionVerdictView';
 import { LiveVerdict } from '@/components/LiveConnectionScreen';
 import { StateBlock } from '@/components/StateBlock';
+import { WatchHistory } from '@/components/WatchHistory';
 import { WatchRecheck } from '@/components/WatchRecheck';
+import { Skeleton } from '@/components/Skeleton';
 import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { getApiBase } from '@/lib/api';
@@ -147,11 +149,7 @@ export function SavedWatchScreen() {
             body="Connect to the Foggy server to open saved watches."
           />
         ) : loading ? (
-          <StateBlock
-            variant="loading"
-            title="Loading your saved watch…"
-            body="Opening the snapshot saved on this browser."
-          />
+          <Skeleton />
         ) : errorState ? (
           <StateBlock
             variant="error"
@@ -177,6 +175,7 @@ export function SavedWatchScreen() {
             </Link>
             <ShareAction key={watch.id} watchId={watch.id} />
             <WatchRecheck watch={watch} update={(next) => { if (next.kind === 'connection') setWatch(next); }} />
+            <WatchHistory entries={watch.history} />
             {watch.verdict.source === 'railradar' ? (
               <LiveVerdict result={watch.verdict} />
             ) : (

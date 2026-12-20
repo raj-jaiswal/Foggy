@@ -10,7 +10,9 @@ import { useEffect, useRef, useState } from 'react';
 import { routeLabel } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
 import { WakeHistory } from '@/components/WakeHistory';
+import { WatchHistory } from '@/components/WatchHistory';
 import { WatchRecheck } from '@/components/WatchRecheck';
+import { Skeleton } from '@/components/Skeleton';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelAlarm } from '@/components/winter/PixelDoodles';
 import { btnPrimaryClass, btnSecondaryClass } from '@/components/winter/PlayfulControls';
@@ -165,11 +167,7 @@ export function WakeCardScreen() {
         ) : !apiBase ? (
           <StateBlock variant="error" title="Wake card unavailable" body="Connect to the Foggy server to open saved wake cards." />
         ) : loading ? (
-          <StateBlock
-            variant="loading"
-            title="Loading your wake card…"
-            body="Opening your saved morning schedule."
-          />
+          <Skeleton />
         ) : errorState ? (
           <StateBlock
             variant="error"
@@ -278,6 +276,7 @@ export function WakeCardScreen() {
 
             <ShareAction key={watch.id} watchId={watch.id} wake />
             <WatchRecheck watch={watch} update={(next) => { if (next.kind === 'departure') setWatch(next); }} />
+            <WatchHistory entries={watch.history} />
             <WakeHistory entries={watch.fixtureHistory} />
           </div>
         ) : null}

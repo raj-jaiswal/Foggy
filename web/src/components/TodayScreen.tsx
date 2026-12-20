@@ -14,6 +14,7 @@ import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { pageContainerClass } from '@/components/winter/WinterHeroShell';
 import { fetchFogCurve, fetchHealth, getApiBase } from '@/lib/api';
 import { PLACE_OPTIONS, type TodayScreenState } from '@/lib/fixtures';
+import { readOfflineCache, writeOfflineCache } from '@/lib/offlineCache';
 import { parsePlace, placeQuery, resolvePlace } from '@/lib/place';
 import { buildTodayViewModel } from '@/lib/todayViewModel';
 import { useReducedMotion } from '@/lib/useReducedMotion';
@@ -83,12 +84,31 @@ export function TodayScreen() {
       return;
     }
     const controller = new AbortController();
+    const cacheKey = `curve:${place.lat.toFixed(3)},${place.lng.toFixed(3)}`;
     setApiLoading(true);
     fetchFogCurve(place.lat, place.lng, controller.signal).then((result) => {
-      if (!controller.signal.aborted) {
+      if (controller.signal.aborted) return;
+      if (result.ok) {
+        writeOfflineCache(cacheKey, result);
         setApiResult(result);
-        setApiLoading(false);
+      } else if (result.error.code === 'NETWORK_ERROR') {
+        const cached = readOfflineCache<Extract<ApiResult<FogCurve>, { ok: true }>>(cacheKey);
+        if (cached) {
+          setApiResult({
+            ...cached.value,
+            reading: {
+              ...cached.value.reading,
+              stale: true,
+              note: `Offline cached copy from ${cached.savedAt}. ${cached.value.reading.note ?? ''}`.trim(),
+            },
+          });
+        } else {
+          setApiResult(result);
+        }
+      } else {
+        setApiResult(result);
       }
+      setApiLoading(false);
     });
     return () => controller.abort();
   }, [apiBase, forcedDebugState, place.lat, place.lng]);

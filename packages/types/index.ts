@@ -279,6 +279,6 @@ export type ConnectionEvaluation = LiveConnectionEvaluation | (ConnectionVerdict
   verdictLine: string;
   computedAt: string;
 };
-export type { DepartureWatch, DepartureWatchInput, FixtureWakePlan, SavedWatch, ConnectionWatch, CreateWatchRequest, StorageMode, WatchResponse, WatchListResponse } from './watches.ts';
+export type { DepartureWatch, DepartureWatchInput, FixtureWakePlan, SavedWatch, ConnectionWatch, WatchChange, CreateWatchRequest, StorageMode, WatchResponse, WatchListResponse } from './watches.ts';
 export type { DeviceSettings, SettingsResponse, ClearWatchesResponse } from './settings.ts';
 export type { StationSnapshot, StationData, OpenAQStation, RailOption, Alternatives, WakeRecheck } from './fixtureViews.ts';

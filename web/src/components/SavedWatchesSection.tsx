@@ -8,6 +8,7 @@ import { SnowHoverCard } from '@/components/winter/FrostCard';
 import { PixelMug, PixelTrain } from '@/components/winter/PixelDoodles';
 import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
+import { readOfflineCache, writeOfflineCache } from '@/lib/offlineCache';
 import { describeWatchError, listWatches } from '@/lib/watchApi';
 
 export interface SavedWatchesSectionProps {
@@ -20,6 +21,7 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [watches, setWatches] = useState<SavedWatch[]>([]);
   const [storageMode, setStorageMode] = useState<StorageMode | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -46,9 +48,19 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
       if (outcome.response.ok) {
         setWatches(outcome.response.watches);
         setStorageMode(outcome.response.storageMode);
+        setCachedAt(null);
+        writeOfflineCache('watches', { watches: outcome.response.watches, storageMode: outcome.response.storageMode });
+        return;
+      }
+      const cached = readOfflineCache<{ watches: SavedWatch[]; storageMode: StorageMode }>('watches');
+      if (cached && outcome.response.error.code === 'NETWORK_ERROR') {
+        setWatches(cached.value.watches);
+        setStorageMode(cached.value.storageMode);
+        setCachedAt(cached.savedAt);
         return;
       }
       setWatches([]);
+      setCachedAt(null);
       setErrorMsg(
         describeWatchError(
           outcome.status,
@@ -82,9 +94,19 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
       if (outcome.response.ok) {
         setWatches(outcome.response.watches);
         setStorageMode(outcome.response.storageMode);
+        setCachedAt(null);
+        writeOfflineCache('watches', { watches: outcome.response.watches, storageMode: outcome.response.storageMode });
+        return;
+      }
+      const cached = readOfflineCache<{ watches: SavedWatch[]; storageMode: StorageMode }>('watches');
+      if (cached && outcome.response.error.code === 'NETWORK_ERROR') {
+        setWatches(cached.value.watches);
+        setStorageMode(cached.value.storageMode);
+        setCachedAt(cached.savedAt);
         return;
       }
       setWatches([]);
+      setCachedAt(null);
       setErrorMsg(
         describeWatchError(
           outcome.status,
@@ -101,7 +123,15 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
     <section id="saved-watches" aria-label="Saved watches" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="type-h2">Your saved watches</h2>
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="type-h2">Your saved watches</h2>
+            {watches.length > 0 && <span className="type-small text-muted">Newest first</span>}
+          </div>
+          {cachedAt && (
+            <p className="type-small font-medium text-ember-ink">
+              Offline cached copy from {formatIstDateTime(cachedAt)}. Reconnect to refresh.
+            </p>
+          )}
           {storageMode === 'dynamodb' && (
             <p className="type-small text-muted">Foggy re-checks saved watches every ten minutes and saves the latest verdict or wake time for you.</p>
           )}
