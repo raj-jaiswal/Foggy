@@ -26,7 +26,7 @@ Today brings the three watches together with a visibility forecast and links to 
 
 The deployed site opens the connection flow in demo mode using recorded data. Add `?mode=live` to the connection setup page to check a real train, or `?mode=fixtures` to return to the demo. The browser remembers your choice.
 
-The free tier has a small monthly budget. Saved connections first come due six hours before the cutoff, then hourly. Checks stop once the cutoff is more than two hours past. Without a usable cutoff, checks stop twelve hours after the watch is saved.
+The free tier allows 450 RailRadar calls a month, and `/sources` shows how many are left. Saved connections first come due six hours before the cutoff, then hourly. Checks stop once the cutoff is more than two hours past. Without a usable cutoff, checks stop twelve hours after the watch is saved.
 
 ## Features
 
@@ -151,6 +151,7 @@ An existing shell variable takes precedence over the root `.env` value. Restart 
 | `SHARE_BUCKET` | Set by the CDK stack, read by the router Lambda | Names the private S3 bucket for share images. |
 | `SES_FROM_ADDRESS` | Set by the CDK stack, read by the router Lambda | Sets the verified sender address for scheduled emails. |
 | `RAILRADAR_API_KEY` | `lambda/adapters/railRadar.ts` | Authorizes live train lookups. |
+| `RAILRADAR_MONTHLY_BUDGET` | `lambda/adapters/sourceTelemetry.ts`, read by the router Lambda | Caps live RailRadar calls per IST calendar month. The stack sets it to `450`. The counter lives in DynamoDB, so the cap holds across containers. |
 | `DATA_GOV_IN_API_KEY` | `lambda/adapters/cpcb.ts` | Authorizes city-filtered CPCB station requests. |
 | `OPENAQ_API_KEY` | `lambda/adapters/openaq.ts` | Enables nearby OpenAQ PM2.5 readings when live CPCB returns no stations. |
 | `MAPPLS_API_KEY` | `lambda/adapters/mappls.ts` | Authorizes driving-time requests for `/departure/preview` with `routeSource=mappls`. |
@@ -203,6 +204,7 @@ Use these paths directly on the local API. Use the same paths on the deployed HT
 | Methods | Path | Purpose |
 | --- | --- | --- |
 | GET | `/health` | Check data and storage modes. |
+| GET | `/sources` | Provider status, data mode and this month's RailRadar quota. |
 | GET | `/fog/curve` | Visibility forecast for `lat` and `lng`. |
 | GET | `/air/window` | Rank forecast windows for `lat`, `lng` and optional `durationMinutes`. |
 | GET | `/air/stations` | List stations by `city` or select one by `id`. Defaults to Patna. |
@@ -222,7 +224,7 @@ Watch operations, settings and both share writes require the device bearer token
 
 ## Checks
 
-Run from the repository root. The current Node test suite has **196 tests**.
+Run from the repository root. The current Node test suite has **199 tests**.
 
 | Command | Runs |
 | --- | --- |
@@ -236,7 +238,7 @@ Run from the repository root. The current Node test suite has **196 tests**.
 
 ## How we tested it
 
-`npm test` runs 196 tests on Node 22, all passing. They cover the provider adapters, the tick and wake engine, the API handlers and the web helpers.
+`npm test` runs 199 tests on Node 22, all passing. They cover the provider adapters, the tick and wake engine, the API handlers and the web helpers.
 
 We exercised every live path against the deployed API rather than a mock: RailRadar verdicts, OpenAQ and CPCB station readings, Open-Meteo fog and air, and OSRM and Mappls routes.
 We re-checked the fog horizon just after midnight IST, when the card had to roll over to the new day and still span 48 hours.
@@ -286,7 +288,7 @@ Set `SITE_URL` to the frontend origin before deploying the API to include share 
 
 | Resource | Configuration |
 | --- | --- |
-| API Gateway and Lambda | 19 HTTP routes, one Node.js 22 router in live mode with 512 MB of memory and a 30-second timeout. |
+| API Gateway and Lambda | 20 HTTP routes, one Node.js 22 router in live mode with 512 MB of memory and a 30-second timeout. |
 | DynamoDB | On-demand `Foggy` table with `pk`, `sk`, TTL on `expiresAt` and a `DueWatches` index on `kind` and `nextCheckAt`. |
 | S3 | Private share-image bucket with presigned GET links. Images under `share/` have a seven-day lifecycle rule. |
 | EventBridge and SES | The `FoggyStack` rule runs at `rate(10 minutes)`. SES send permissions are scoped to the imported identity. |
