@@ -6,7 +6,7 @@ import { fetchStations } from './src/lib/api.ts';
 import { route } from '../lambda/api/index.ts';
 import { MemoryWatchStore } from '../lambda/storage/watchStore.ts';
 
-test('New Delhi uses Delhi for list, detail and provider queries; empty Mussoorie names the city', async t => {
+test('New Delhi uses Delhi for list and detail with local city matching; empty Mussoorie names the city', async t => {
   process.env.DATA_MODE = 'live';
   process.env.DATA_GOV_IN_API_KEY = 'offline';
   process.env.NEXT_PUBLIC_API_BASE = 'http://localhost';
@@ -29,7 +29,7 @@ test('New Delhi uses Delhi for list, detail and provider queries; empty Mussoori
   await fetchStations(stationPlace(city).cpcbCity, 'station-id');
   const empty = await fetchStations(stationPlace('Mussoorie').cpcbCity);
   assert.deepEqual(queries,[{city:'Delhi'},{city:'Delhi',id:'station-id'},{city:'Mussoorie'}]);
-  assert.deepEqual(filters,['Delhi','Delhi','Mussoorie']);
+  assert.deepEqual(filters,[null,null,null]);
   assert.equal(empty.source,'unavailable');
   assert.match(empty.message,/Mussoorie/);
 });

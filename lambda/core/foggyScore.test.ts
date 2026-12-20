@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { composite, subIndex } from './aqi.ts';
 import { foggyScore, scoreBand } from './foggyScore.ts';
+
+test('PM2.5 shared endpoints belong to the lower band',()=>{
+  assert.deepEqual([0,30,60,90,120,250,500].map(n=>subIndex('PM2.5',n)),[0,50,100,200,300,400,500]);
+  assert.equal(subIndex('PM2.5',501),null);
+  assert.equal(subIndex('PM2.5',-1),null);
+});
+
+test('ozone dominates PM2.5 and changes the clear-weather score from 100 to 82',()=>{
+  const result=composite([
+    {name:'PM2.5',value:30,unit:'\u00b5g/m\u00b3',hours:24},
+    {name:'O3',value:188,unit:'\u00b5g/m\u00b3',hours:8},
+    {name:'CO',value:50,unit:'mg/m\u00b3',hours:24},
+  ]);
+  assert.equal(result.dominant,'O3');
+  assert.equal(result.aqi,251);
+  assert.equal(result.band,'Poor');
+  assert.equal(result.pollutants[2].subIndex,null);
+  assert.equal(foggyScore(5000,result.aqi,null).score,82);
+});
 
 test('both endpoints of each display band', () => {
   assert.deepEqual([0,14,15,39,40,64,65,84,85,100].map(scoreBand), [

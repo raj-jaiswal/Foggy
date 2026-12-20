@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { route } from '../api/index.ts';
+import { liveForecast } from './openMeteo.ts';
 import { openaqStations } from './openaq.ts';
 
 // Recorded Patna response excerpts. Keep the PM2.5 sensor and a different sensor that appears first.
@@ -96,6 +97,7 @@ const lookup = () => openaqStations(25.5941,85.1376);
 process.env.OPENAQ_API_KEY = ' offline ';
 
 test('recorded Patna sensor join uses pm25, ignoring unrelated IDs and damaged display labels',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-20T00:00Z'));
   const calls:string[]=[];
   const search=structuredClone(locations);
   const sensor=search.results[0].sensors.find(s=>s.parameter.name==='pm25');
@@ -112,11 +114,15 @@ test('recorded Patna sensor join uses pm25, ignoring unrelated IDs and damaged d
   assert.deepEqual(result,[{
     id:'5652',name:locations.results[0].name,distanceMeters:0,provider:'CPCB',
     owner:'Bihar State Pollution Control Board',
+    aqi:null,aqiAt:null,dominant:null,band:'AQI unavailable',updatedAt:'2026-12-18T23:30:00+05:30',
+    pollutants:[{name:'PM2.5',value:60,unit:'\u00b5g/m\u00b3',time:'2026-12-18T23:30:00+05:30',
+      hours:undefined,subIndex:null,band:null}],
     pm25:{value:60,unit:'\u00b5g/m\u00b3',time:'2026-12-18T23:30:00+05:30'},
   }]);
 });
 
-test('locations without a pm25 sensor are skipped before latest requests',async t=>{
+test('locations without a supported sensor are skipped before latest requests',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-20T00:00Z'));
   const place=locations.results[0];
   const other={...place,id:1,sensors:place.sensors.filter(s=>s.parameter.name!=='pm25')};
   const spy=t.mock.method(globalThis,'fetch',async(url:string)=>Response.json(
@@ -158,9 +164,10 @@ test('only empty live CPCB data triggers OpenAQ for list and detail',async t=>{
   const spy=t.mock.method(globalThis,'fetch',async(input:URL|string)=>{
     const url=new URL(input);
     if (url.hostname==='api.openaq.org') return Response.json(url.pathname.endsWith('/latest')?latest:locations);
-    const city=url.searchParams.get('filters[city]');
-    const records=city==='Delhi'?[{country:'India',state:'Delhi',city,station:'Test',last_update:'18-12-2026 14:00:00',
-      pollutant_id:'PM2.5',min_value:'1',avg_value:'2',max_value:'3'}]:[];
+    assert.equal(url.searchParams.has('filters[city]'),false);
+    const city='Delhi';
+    const records=[{country:'India',state:'Delhi',city,station:'Test',last_update:'18-12-2026 14:00:00',
+      pollutant_id:'PM2.5',min_value:'1',avg_value:'2',max_value:'3'}];
     return Response.json({status:'ok',count:records.length,total:records.length,offset:0,records});
   });
   process.env.DATA_MODE='fixtures';
@@ -177,7 +184,7 @@ test('only empty live CPCB data triggers OpenAQ for list and detail',async t=>{
 });
 
 test('identical OpenAQ lookups share work and expire after fifteen minutes', async t => {
-  let now = Date.now();
+  let now = Date.parse('2026-12-20T00:00Z');
   t.mock.method(Date, 'now', () => now);
   const spy = t.mock.method(globalThis, 'fetch', async (url: string) =>
     Response.json(url.endsWith('/latest') ? latest : locations));
@@ -191,6 +198,55 @@ test('identical OpenAQ lookups share work and expire after fifteen minutes', asy
   now++;
   assert.deepEqual(await read(), first);
   assert.equal(spy.mock.callCount(), 4);
+});
+
+// Synthetic hourly history paired with the recorded latest response.
+const clock=Date.parse('2026-12-18T18:00:00Z');
+function hours(name:string,unit:string,count:number,value:number) {
+  const utc=(i:number)=>new Date(clock-i*3600000).toISOString();
+  return Array.from({length:count},(_,i)=>({value,parameter:{name,units:unit},
+    period:{datetimeFrom:{utc:utc(i+1)},datetimeTo:{utc:utc(i)}}}));
+}
+
+test('24h particles and 8h CO are averaged in mass units; gaps and ppb stay unscored',async t=>{
+  t.mock.method(Date,'now',()=>clock);
+  const sensors=['pm25','co','pm10','o3'].map((name,id)=>({id:id+1,parameter:{name,units:id===3?'ppb':'ug/m3'}}));
+  const pm=hours('pm25','ug/m3',24,29);
+  pm[0].value=53;
+  const history=[pm,hours('co','ug/m3',8,10000),hours('pm10','ug/m3',23,350)];
+  t.mock.method(globalThis,'fetch',async(url:string)=>{
+    if(url.endsWith('/latest')) return Response.json({results:sensors.map(s=>({...latest.results[1],sensorsId:s.id}))});
+    if(url.includes('/hours?')) return Response.json({results:history[Number(url.split('/')[5])-1]});
+    return Response.json({results:[{...nearby(91,10),sensors}]});
+  });
+  const station=(await openaqStations(25.72,85.1))?.[0];
+  assert.equal(station?.aqi,200);
+  assert.equal(station.dominant,'CO');
+  assert.equal(station.band,'Moderate');
+  assert.deepEqual(station.pollutants.map(p=>p.subIndex),[50,200,null,null]);
+  assert.deepEqual(station.pollutants.slice(0,2).map(p=>[p.value,p.hours]),[[30,24],[10,8]]);
+});
+
+test('live fog score uses the closest fresh composite, skipping stale reports and falling back to null',async t=>{
+  t.mock.method(Date,'now',()=>clock);
+  const place={lat:25.71,lng:85.2,label:'Test'};
+  const sensor=(id:number)=>({id,parameter:{name:'pm25',units:'ug/m3'}});
+  t.mock.method(globalThis,'fetch',async(url:string)=>{
+    if(url.includes('api.open-meteo.com')) return Response.json({timezone:'Asia/Kolkata',utc_offset_seconds:19800,
+      hourly_units:{visibility:'m'},hourly:{time:['2026-12-18T23:00'],visibility:[6000]}});
+    const id=Number(url.split('/')[5]);
+    if(url.endsWith('/latest')) return Response.json({results:[{...latest.results[1],sensorsId:id,
+      datetime:{local:new Date(clock-(id===1?4:0)*3600000).toISOString()}}]});
+    if(url.includes('/hours?')) return Response.json({results:hours('pm25','ug/m3',24,id===2?120:500)});
+    const ids=url.includes('25.71,')?[3,1,2]:[1];
+    return Response.json({results:ids.map(i=>({...nearby(i,i*10),sensors:[sensor(i)]}))});
+  });
+  const withAir=await liveForecast(place);
+  assert.equal(withAir?.score,82);
+  assert.match(withAir.reading.note ?? '',/AQI 300/);
+  const withoutAir=await liveForecast({...place,lat:25.73});
+  assert.equal(withoutAir?.score,100);
+  assert.match(withoutAir.reading.note ?? '',/No fresh station AQI/);
 });
 
 function nearby(id: number, distance: number) {

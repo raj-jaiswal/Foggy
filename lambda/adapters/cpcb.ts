@@ -1,3 +1,4 @@
+import { composite } from '../core/aqi.ts';
 import { providerKey } from './providerKey.ts';
 import type { StationData } from '../../packages/types/fixtureViews.ts';
 type Reason = NonNullable<StationData['reason']>;
@@ -58,7 +59,8 @@ function logDrop(record:unknown,rule:string,key:string) {
   console.warn('CPCB first dropped record',{rule,record:safe});
 }
 
-async function download(key:string,city:string):Promise<Group[]|Reason> {
+type CityIndex = Map<string,unknown[]>;
+async function download(key:string):Promise<CityIndex|Reason> {
   const rows:unknown[]=[];
   let total:number|undefined;
   const overall=AbortSignal.timeout(120000);
@@ -66,7 +68,7 @@ async function download(key:string,city:string):Promise<Group[]|Reason> {
     const signal=AbortSignal.any([overall,AbortSignal.timeout(25000)]);
     try {
       const url = new URL(resource);
-      url.search = new URLSearchParams({'api-key':key,format:'json','filters[city]':city,limit:'200',offset:String(rows.length)}).toString();
+      url.search = new URLSearchParams({'api-key':key,format:'json',limit:'200',offset:String(rows.length)}).toString();
       const res = await fetch(url,{signal,redirect:'error'});
       if (res.status!==200) return 'http_status';
       const data=await res.json();
@@ -76,11 +78,20 @@ async function download(key:string,city:string):Promise<Group[]|Reason> {
         (total!==undefined && total!==data.total) || String(data.offset)!==String(rows.length) ||
         !Array.isArray(data.records) || !data.records.length || data.count!==data.records.length ||
         data.count>200 || rows.length+data.count>data.total) return 'bad_envelope';
-      if (data.records.some((r:{city?:string})=>typeof r?.city!=='string' ||
-        r.city.trim().toLowerCase()!==city.toLowerCase())) return 'city_mismatch';
       total=data.total;
       rows.push(...data.records);
-      if (rows.length===total) return groupStations(rows,(row,rule)=>logDrop(row,rule,key)) ?? 'no_usable_records';
+      if (rows.length===total) {
+        const cities:CityIndex=new Map();
+        for (const row of rows) {
+          const city=(row as {city?:unknown})?.city;
+          if (typeof city!=='string' || !city.trim()) return 'city_mismatch';
+          const slug=city.trim().toLowerCase();
+          const local=cities.get(slug) ?? [];
+          local.push(row);
+          cities.set(slug,local);
+        }
+        return cities;
+      }
     } catch (e) {
       if (signal.aborted || (e instanceof Error && ['TimeoutError','AbortError'].includes(e.name))) return 'timeout';
       return e instanceof SyntaxError ? 'bad_envelope' : 'fetch_error';
@@ -95,22 +106,25 @@ function unavailable(reason:Reason) {
 }
 
 export function createCpcb() {
-  const cache=new Map<string,{expires:number;groups:Group[]}>();
-  const pending=new Map<string,Promise<Group[]|Reason>>();
+  // All cities share the same bounded national download, including concurrent lookups.
+  let cache:{expires:number;cities:CityIndex}|undefined;
+  let pending:Promise<CityIndex|Reason>|undefined;
   return async (requestedCity='Patna') => {
-    const city=requestedCity.trim() || 'Patna';
-    const slug=city.toLowerCase();
+    const slug=(requestedCity.trim() || 'Patna').toLowerCase();
     const key = await providerKey('DATA_GOV_IN_API_KEY');
     if (!key) return unavailable('missing_key');
-    for (const [name,entry] of cache) if (Date.now()>=entry.expires) cache.delete(name);
-    let groups=cache.get(slug)?.groups;
+    if (!cache || Date.now()>=cache.expires) {
+      pending ??= download(key).finally(()=>{pending=undefined;});
+      const cities=await pending;
+      if (typeof cities==='string') return unavailable(cities);
+      cache={expires:Date.now()+900000,cities};
+    }
+    const rows=cache.cities.get(slug);
+    if (!rows) return unavailable('no_records');
+    const groups=groupStations(rows,(row,rule)=>logDrop(row,rule,key));
     if (!groups) {
-      const request=pending.get(slug) ?? download(key,city).finally(()=>pending.delete(slug));
-      pending.set(slug,request);
-      const result=await request;
-      if (typeof result==='string') return unavailable(result);
-      groups=result;
-      cache.set(slug,{expires:Date.now()+900000,groups});
+      if (cache.cities.size===1) cache=undefined;
+      return unavailable('no_usable_records');
     }
     const now=Date.now();
     const stations=groups.map(({values,...station})=>{
@@ -118,9 +132,8 @@ export function createCpcb() {
       const minutes=Math.floor(elapsed/60000);
       return {...station,scale:'CPCB' as const,stale:elapsed>7200000,
         age:minutes<0?'Age unavailable':`${minutes} min ago`,
-        pollutants:[...values.values()],
-        // The recorded avg_value carries neither concentration units nor an index flag.
-        aqi:null,band:"AQI unavailable",dominant:null};
+        // avg_value lacks units and an averaging period. Keep it visible, without assigning an index.
+        ...composite([...values.values()])};
     });
     return {stations,reason:undefined};
   };

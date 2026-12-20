@@ -1,3 +1,4 @@
+import { openaqStations } from './openaq.ts';
 import { requestSignal } from './tickBudget.ts';
 import type { FogCurve, VisibilityPoint } from '../../packages/types/index.ts';
 import { fogBand, summarize } from '../core/fogCurve.ts';
@@ -18,7 +19,7 @@ function record(value: unknown): Record<string, unknown> {
 
 /** Decode an Open-Meteo grid forecast, keeping absent samples out of the point series. */
 export function parseForecast(input: unknown, place: FogCurve['place'], fetchedAt: string,
-  source: 'fixture' | 'open-meteo', now = Date.now()): FogCurve | null {
+  source: 'fixture' | 'open-meteo', now = Date.now(), air: StationAir | null = null): FogCurve | null {
   const raw = record(input);
   const { time, visibility, wind_speed_10m: winds } = record(raw.hourly);
   if (raw.timezone !== 'Asia/Kolkata' || raw.utc_offset_seconds !== 19800 ||
@@ -41,8 +42,7 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   const wind = record(raw.hourly_units).wind_speed_10m === 'km/h' &&
     Array.isArray(winds) && winds.length === time.length ? winds[index] : null;
   const windKph = Number.isFinite(wind) && wind >= 0 ? wind : null;
-  // The current air feed supplies model PM2.5, not Indian AQI.
-  const { score, band: scoreBand } = foggyScore(current?.meters ?? null, null, windKph);
+  const { score, band: scoreBand } = foggyScore(current?.meters ?? null, air?.aqi ?? null, windKph);
   const daily = record(raw.daily);
   const day = new Date(at + 19800000).toISOString().slice(0, 10);
   const sun = (values: unknown) => Array.isArray(values)
@@ -50,7 +50,8 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   const note = [
     source === 'fixture' ? 'Recorded Open-Meteo grid forecast.' : 'Open-Meteo grid forecast.',
     points.length < 48 ? 'Partial coverage.' : '',
-    current ? 'No air reading.' : 'Current hour missing.',
+    current ? '' : 'Current hour missing.',
+    air ? `CPCB-scale AQI ${air.aqi} from ${air.name} via OpenAQ.` : 'No fresh station AQI available.',
     current && windKph === null ? 'No wind reading.' : '',
   ].filter(Boolean).join(' ');
   return {
@@ -62,15 +63,29 @@ export function parseForecast(input: unknown, place: FogCurve['place'], fetchedA
   };
 }
 
+type StationAir = {name:string;aqi:number};
+
+async function nearestAir(place: FogCurve['place']): Promise<StationAir | null> {
+  // OpenAQ returns nearby stations in distance order. The data.gov.in rows lack verified units.
+  const stations = await openaqStations(place.lat,place.lng).catch(() => null);
+  for (const station of stations ?? []) {
+    if (!station.aqiAt || station.aqi === null) continue;
+    const age = Date.now() - Date.parse(station.aqiAt);
+    if (age >= 0 && age <= 3 * 3600000) return {name:station.name,aqi:station.aqi};
+  }
+  return null;
+}
+
 // A single warm Lambda cache entry limits memory and never stores fixture data.
 let cache: { key: string; fetchedAt: string; raw: unknown } | undefined;
 
 /** Request enough calendar days for 48 hours even when the grid starts yesterday or return null when live data is unavailable. */
-export async function liveForecast(place: FogCurve['place']) {
+export async function liveForecast(place: FogCurve['place'], includeAir = true) {
+  const air = includeAir ? nearestAir(place) : null;
   const key = [place.lat, place.lng].map(n => n.toFixed(3)).join(',');
   try {
     if (cache?.key === key && Date.now() - Date.parse(cache.fetchedAt) < 900000) {
-      return parseForecast(cache.raw, place, cache.fetchedAt, 'open-meteo');
+      return parseForecast(cache.raw, place, cache.fetchedAt, 'open-meteo', Date.now(), await air);
     }
     const params = new URLSearchParams({
       latitude: String(place.lat), longitude: String(place.lng), hourly: 'visibility,wind_speed_10m', wind_speed_unit: 'kmh',
@@ -82,7 +97,7 @@ export async function liveForecast(place: FogCurve['place']) {
     if (!response.ok) return null;
     const raw: unknown = await response.json();
     const fetchedAt = new Date().toISOString();
-    const curve = parseForecast(raw, place, fetchedAt, 'open-meteo');
+    const curve = parseForecast(raw, place, fetchedAt, 'open-meteo', Date.now(), await air);
     if (curve) cache = { key, raw, fetchedAt };
     return curve;
   } catch {

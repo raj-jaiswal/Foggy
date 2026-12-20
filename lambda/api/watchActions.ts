@@ -29,7 +29,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
   const {destLat:lat,destLng:lng} = inputs;
   if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat)>90 ||
       typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng)>180) return null;
-  const curve = await liveForecast({lat,lng,label:'Destination'});
+  const curve = await liveForecast({lat,lng,label:'Destination'},false);
   if (!curve) return null;
   return calculateWake(inputs,{
     routeId:inputs.routeId, freeFlowSeconds:routeSeconds, asOf:new Date(ms).toISOString(),
