@@ -7,6 +7,11 @@ function formatIst(ms: number) {
   return `${local.toISOString().slice(0, 19)}+05:30`;
 }
 
+// Only use canonical IST timestamps for display. Preserve dates in the API fields.
+export function istClock(timestamp: string) {
+  return `${timestamp.slice(11, 16)} IST`;
+}
+
 /** Subtract explicit whole-minute allowances from an IST deadline, or reject invalid inputs. */
 export function previewDeparture(input: DepartureInput): DeparturePreview | null {
   const { deadline, routeMinutes, routeSource, bufferMinutes, prepMinutes,
@@ -30,8 +35,8 @@ export function previewDeparture(input: DepartureInput): DeparturePreview | null
     deadline: canonical, routeMinutes, routeSource, bufferMinutes, prepMinutes,
     parkAndWalkMinutes, fogExtraMinutes, leaveBy, wakeBy,
     arithmetic: [
-      `${canonical} - ${routeMinutes} min route - ${fogExtraMinutes} min fog (assumption) - ${parkAndWalkMinutes} min walk/parking - ${bufferMinutes} min arrival buffer = ${leaveBy}`,
-      `${leaveBy} - ${prepMinutes} min prep = ${wakeBy}`,
+      `${istClock(canonical)} - ${routeMinutes} min route - ${fogExtraMinutes} min fog (assumption) - ${parkAndWalkMinutes} min walk/parking - ${bufferMinutes} min arrival buffer = ${istClock(leaveBy)}`,
+      `${istClock(leaveBy)} - ${prepMinutes} min prep = ${istClock(wakeBy)}`,
     ],
   };
 }

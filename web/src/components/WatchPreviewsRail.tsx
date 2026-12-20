@@ -119,7 +119,7 @@ export function WatchPreviewsRail({
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-4">
-        <SnowHoverCard href="/departure/">
+        <SnowHoverCard href={`/departure/?${placeQuery(place)}`}>
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="shrink-0 rounded-xl border border-ember/30 bg-ember-tint p-2">
@@ -127,7 +127,7 @@ export function WatchPreviewsRail({
               </div>
               <div className="min-w-0 space-y-0.5">
                 <p className="type-label text-ember-ink">Morning departure</p>
-                <p className="type-h3 truncate">
+                <p className="type-h3">
                   {isFixtureMode
                     ? dep.loading
                       ? 'Loading morning plan…'
@@ -138,7 +138,7 @@ export function WatchPreviewsRail({
                           : 'Plan your wake and leave times'
                     : 'Plan your wake and leave times'}
                 </p>
-                <p className="type-small truncate text-muted">
+                <p className="type-small line-clamp-2 text-muted">
                   {isFixtureMode && dep.data
                     ? `Sample plan for ${formatIstDate(dep.data.wakeBy)}`
                     : 'Work back from your arrival deadline'}
@@ -157,7 +157,7 @@ export function WatchPreviewsRail({
               </div>
               <div className="min-w-0 space-y-0.5">
                 <p className="type-label text-accent">Train connection</p>
-                <p className="type-h3 truncate">
+                <p className="type-h3">
                   {isFixtureMode
                     ? conn.loading
                       ? 'Checking sample transfer…'
@@ -170,7 +170,7 @@ export function WatchPreviewsRail({
                             : 'Check a train transfer'
                     : 'Check a train transfer'}
                 </p>
-                <p className="type-small truncate text-muted">
+                <p className="type-small line-clamp-2 text-muted">
                   {isFixtureMode && conn.data
                     ? 'Test how incoming train delays affect your transfer'
                     : 'Simulate an incoming delay at your interchange'}
@@ -189,7 +189,7 @@ export function WatchPreviewsRail({
               </div>
               <div className="min-w-0 space-y-0.5">
                 <p className="type-label text-safe">Outdoor air window · 90 min</p>
-                <p className="type-h3 truncate">
+                <p className="type-h3">
                   {isFixtureMode
                     ? air.loading
                       ? 'Finding cleaner air windows…'
@@ -200,7 +200,7 @@ export function WatchPreviewsRail({
                           : `No sample air forecast for ${place.label}`
                     : 'Find cleaner outdoor hours'}
                 </p>
-                <p className="type-small truncate text-muted">
+                <p className="type-small line-clamp-2 text-muted">
                   {isFixtureMode && bestAir && air.data
                     ? `Around ${bestAir.averagePm25.toFixed(1)} ${air.data.unit} forecast PM2.5 in ${place.label}`
                     : `Compare 90-min forecast air windows in ${place.label}`}

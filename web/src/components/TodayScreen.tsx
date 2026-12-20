@@ -124,9 +124,7 @@ export function TodayScreen() {
         modeLabel={vm.modeLabel}
         curveSourceLabel={vm.curveSourceLabel}
         curveTimestampLabel={vm.curveTimestampLabel}
-        fixtureLabel={
-          process.env.NODE_ENV === 'development' && forcedDebugState ? vm.fixture.fixtureLabel : undefined
-        }
+        fixtureLabel={vm.fixture.fixtureLabel}
         isSynthetic={vm.isSynthetic}
         decisionEyebrow={vm.decisionEyebrow}
         decisionHeadline={vm.decisionHeadline}

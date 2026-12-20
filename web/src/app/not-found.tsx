@@ -15,7 +15,6 @@ export default function NotFound() {
       <WinterHeroShell className="space-y-8">
         <AppBar placeLabel="Patna" onSelectPlace={(label) => router.push(`/?${placeQuery(resolvePlace(label))}`)} />
         <FrostCard className="space-y-5">
-          <p className="type-label text-accent">404</p>
           <h1 className="type-h1">Page not found</h1>
           <Link href="/" className={btnPrimaryClass}>Back to Today</Link>
         </FrostCard>

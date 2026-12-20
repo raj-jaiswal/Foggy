@@ -3,7 +3,18 @@ import type { DeviceSettings, SavedWatch, StorageMode } from '../../packages/typ
 export type Due = {partition:string; watch:SavedWatch};
 export const tickLimit = 25;
 export function scheduled(watch:SavedWatch):SavedWatch {
-  return {...watch,nextCheckAt:Math.floor(Date.now()/1000)+600};
+  const now=Date.now();
+  const seconds=Math.floor(now/1000);
+  if (watch.kind==='departure') return {...watch,nextCheckAt:seconds+600};
+  const cutoff=Date.parse(watch.verdict.impossibleAt ?? '');
+  const hour=3600;
+  let nextCheckAt=seconds+hour;
+  const stopped=Number.isFinite(cutoff)
+    ? now-cutoff>2*hour*1000
+    : now-Date.parse(watch.createdAt)>=12*hour*1000;
+  if (stopped) nextCheckAt=seconds+365*24*hour;
+  else if (cutoff-now>6*hour*1000) nextCheckAt=Math.floor(cutoff/1000)-6*hour;
+  return {...watch,nextCheckAt};
 }
 
 export interface WatchStore {

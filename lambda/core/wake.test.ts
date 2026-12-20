@@ -63,6 +63,8 @@ test('next IST deadline rolls at 09:00 and keeps the default wake arithmetic', (
     const plan = calculateWake({...inputs,deadline},forecast);
     assert.ok(plan);
     assert.deepEqual([plan.baseMinutes,plan.fogBand,plan.fogMultiplier,plan.travelMinutes],[26,'fog',1.3,34]);
+    assert.match(plan.arithmetic[2],/^09:00 IST - .* = 08:11 IST$/);
+    assert.equal(plan.arithmetic[3],'08:11 IST - 45 min prep = 07:26 IST');
     assert.equal(plan.leaveBy,`${date}T08:11:00+05:30`);
     assert.equal(plan.wakeBy,`${date}T07:26:00+05:30`);
   }

@@ -13,7 +13,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
   if (inputs.routeSource) {
     if (inputs.routeId !== inputs.routeSource) return null;
     const pair = inputs.routeSource === 'osrm' ? coordinates(inputs) : null;
-    const minutes = inputs.routeSource === 'manual' ? inputs.routeMinutes : pair && await osrmMinutes(pair);
+    const minutes = inputs.routeSource === 'osrm' ? pair && await osrmMinutes(pair) : inputs.routeMinutes;
     if (!minutes || !Number.isSafeInteger(minutes) || minutes <= 0) return null;
     routeSeconds = minutes * 60;
   }
@@ -29,7 +29,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
   const {destLat:lat,destLng:lng} = inputs;
   if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat)>90 ||
       typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng)>180) return null;
-  const curve = await liveForecast({lat,lng,label:'Destination'});
+  const curve = await liveForecast({lat,lng,label:'Destination'},false);
   if (!curve) return null;
   return calculateWake(inputs,{
     routeId:inputs.routeId, freeFlowSeconds:routeSeconds, asOf:new Date(ms).toISOString(),

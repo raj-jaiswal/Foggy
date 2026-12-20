@@ -196,6 +196,7 @@ export function ConnectionScreen({ initialPreview }: { initialPreview: ApiResult
                 {verdictHeadline}
               </h1>
               <p className="type-body max-w-[65ch] text-text">{verdictReason}</p>
+              <p className="type-small text-muted">Unofficial Indian Railways data</p>
             </div>
             <PixelTrain className="hidden h-14 w-16 shrink-0 sm:block" />
           </section>

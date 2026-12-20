@@ -17,7 +17,16 @@ Today brings the three watches together with a visibility forecast and links to 
 
 ![Share page](docs/screenshots/03-share.png)
 
-*The public share page for a saved verdict, valid for seven days.*
+*The share card a saved verdict produces, valid for seven days.*
+
+![Live connection verdict](docs/screenshots/04-live-connection.png)
+*The live verdict screen replaying recorded RailRadar reports for trains 12301 and 12313 at DDU.*
+
+## Live and demo modes
+
+The deployed site opens the connection flow in demo mode using recorded data. Add `?mode=live` to the connection setup page to check a real train, or `?mode=fixtures` to return to the demo. The browser remembers your choice.
+
+The free tier has a small monthly budget. Saved connections first come due six hours before the cutoff, then hourly. Checks stop once the cutoff is more than two hours past. Without a usable cutoff, checks stop twelve hours after the watch is saved.
 
 ## Features
 
@@ -40,7 +49,7 @@ The hackathon set a theme rather than a fixed problem statement, and two of its 
 - **Both legs.** The connection screen takes the incoming train, the onward train, the interchange and the date.
 - **The heads-up.** A safe, tight or blocked verdict shows the minutes to spare alongside live delays, the platform, the walk and the boarding buffer.
 - **The next service.** The alternatives view lists what else you could take.
-- **When to alert.** Train updates can be patchy. Foggy re-checks connection watches every ten minutes and only alerts when the verdict changes.
+- **When to alert.** Train updates can be patchy. Foggy checks due connections on the schedule above and only alerts when the verdict changes.
 
 **Clear Air Window.** The brief: "Compare nearby air-quality readings and show when each station last reported."
 The air page lists stations with the provider, the reporting body, the time measured and the distance. Readings older than 24 hours are grouped under a collapsed **Stale readings** section.
@@ -58,7 +67,7 @@ The 48-hour fog curve and the morning outlook cover the first half, and the depa
 | Air window | Open-Meteo Air Quality PM2.5 forecast | `patna-air.json` uses model values with reconstructed timestamps and is labelled synthetic. |
 | Connection | RailRadar for the two trains submitted for evaluation | Synthetic DDU transfer and safe, tight and blocked cases. |
 | Station readings | CPCB via [data.gov.in](https://data.gov.in), filtered by city, with nearby OpenAQ PM2.5 readings as a fallback | Six synthetic stations. The recorded `cpcb.json` feeds adapter tests. |
-| Departure | Manual or OSRM travel time with an Open-Meteo visibility forecast for saved wake cards. The preview API also supports Mappls. | The wake card uses synthetic fog. The recorded OSRM route in `osrm/route.json` feeds tests. |
+| Departure | Manual, Mappls or OSRM travel time with an Open-Meteo visibility forecast for saved wake cards. Mappls resolves once at save, OSRM re-queries on each check. | The wake card uses synthetic fog. The recorded OSRM route in `osrm/route.json` feeds tests. |
 
 Live CPCB details show the reported minimum, average and maximum. OpenAQ shows a single PM2.5 reading with its time, provider and owner.
 Foggy leaves AQI and the dominant pollutant unset when the feed does not establish units and averaging periods.
@@ -213,7 +222,7 @@ Watch operations, settings and both share writes require the device bearer token
 
 ## Checks
 
-Run from the repository root. The current Node test suite has **172 tests**.
+Run from the repository root. The current Node test suite has **196 tests**.
 
 | Command | Runs |
 | --- | --- |
@@ -227,7 +236,7 @@ Run from the repository root. The current Node test suite has **172 tests**.
 
 ## How we tested it
 
-`npm test` runs 172 tests on Node 22, all passing. They cover the provider adapters, the tick and wake engine, the API handlers and the web helpers.
+`npm test` runs 196 tests on Node 22, all passing. They cover the provider adapters, the tick and wake engine, the API handlers and the web helpers.
 
 We exercised every live path against the deployed API rather than a mock: RailRadar verdicts, OpenAQ and CPCB station readings, Open-Meteo fog and air, and OSRM and Mappls routes.
 We re-checked the fog horizon just after midnight IST, when the card had to roll over to the new day and still span 48 hours.

@@ -30,7 +30,7 @@ test('recording replay split across pages, coalesced calls, 15 minute expiry, li
   const offsets:number[]=[];
   t.mock.method(globalThis,'fetch',async(url:URL)=>{
     const offset=Number(url.searchParams.get('offset'));
-    assert.equal(url.searchParams.get('filters[city]'),'Bhagalpur');
+    assert.equal(url.searchParams.has('filters[city]'),false);
     offsets.push(offset);
     const cityPage=filtered('Bhagalpur');
     return Response.json({...cityPage,offset,count:2,records:cityPage.records.slice(offset,offset+2)});
@@ -45,35 +45,41 @@ test('recording replay split across pages, coalesced calls, 15 minute expiry, li
   now++;
   await read('Bhagalpur');
   assert.deepEqual(offsets,[0,2,0,2]);
+  now=0; // Expire the route singleton before the next test restores the real clock.
   process.env.DATA_MODE='live';
   const result=JSON.parse((await route({routeKey:'GET /air/stations',queryStringParameters:{city:"Bhagalpur",id:list[0].id}},new MemoryWatchStore())).body);
   assert.equal(result.source,'CPCB');
   assert.equal(result.stations.length,1);
   assert.equal(result.stations[0].aqi,null);
   assert.equal(result.stations[0].dominant,null);
-  assert.deepEqual(result.stations[0].pollutants[0],{name:'NH3',min:4,value:4,max:4});
+  assert.deepEqual(result.stations[0].pollutants[0],{name:'NH3',min:4,value:4,max:4,subIndex:null,band:null});
 });
 
-test('Patna default and Bhagalpur cache independently and reject an ignored filter',async t=>{
-  const calls:string[]=[];
+test('a shared national download matches only the requested city across mixed pages',async t=>{
+  const rows=[...page.records,...filtered('Bhagalpur').records];
+  const offsets:number[]=[];
   t.mock.method(globalThis,'fetch',async(url:URL)=>{
-    const city=url.searchParams.get('filters[city]') ?? '';
-    calls.push(city);
-    return Response.json(city==='Other'?page:filtered(city));
+    assert.equal(url.searchParams.has('filters[city]'),false);
+    const offset=Number(url.searchParams.get('offset'));
+    offsets.push(offset);
+    const records=offset ? rows.slice(1) : rows.slice(0,1);
+    return Response.json({...capture,records,offset,total:rows.length,count:records.length});
   });
   const read=createCpcb();
   const [patna,other]=await Promise.all([read(),read('Bhagalpur')]);
   assert.ok(patna.stations.length && other.stations.length);
-  assert.deepEqual(await read(' Patna '),patna);
+  assert.deepEqual(patna.stations.map(s=>s.name),[...new Set(page.records.map(r=>r.station))]);
+  assert.ok(other.stations.every(s=>filtered('Bhagalpur').records.some(r=>r.station===s.name)));
+  assert.deepEqual(await read(' pAtNa '),patna);
   assert.deepEqual(await read('Bhagalpur'),other);
-  assert.deepEqual(calls,['Patna','Bhagalpur']);
-  assert.equal((await read('Other')).reason,'city_mismatch');
+  assert.equal((await read('Mumbai')).reason,'no_records');
+  assert.deepEqual(offsets,[0,1]);
 });
 
 test('empty city names the place without a national retry',async t=>{
   process.env.DATA_MODE='live';
   const spy=t.mock.method(globalThis,'fetch',async(url:URL)=>{
-    assert.equal(url.searchParams.get('filters[city]'),'Empty City');
+    assert.equal(url.searchParams.has('filters[city]'),false);
     return Response.json(filtered('Empty City'));
   });
   const result=JSON.parse((await route({routeKey:'GET /air/stations',queryStringParameters:{city:'Empty City'}},new MemoryWatchStore())).body);
@@ -98,7 +104,7 @@ test('no key, transport, HTTP, malformed JSON, bad status, incomplete pages or n
     response=fail;
     assert.ok((await read()).reason);
   }
-  response=()=>Response.json(capture);
+  response=()=>Response.json({...page,records:page.records.map(r=>({...r,city:null}))});
   assert.equal((await read()).reason,'city_mismatch');
 });
 

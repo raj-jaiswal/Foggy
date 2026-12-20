@@ -1,3 +1,16 @@
+export interface StationPollutant {
+  name: string;
+  value: number;
+  min?: number;
+  max?: number;
+  hours?: number;
+  requiredHours?: number;
+  time?: string;
+  unit?: string;
+  subIndex?: number | null;
+  band?: string | null;
+}
+
 export interface StationSnapshot {
   id: string;
   name: string;
@@ -8,16 +21,17 @@ export interface StationSnapshot {
   updatedAt: string;
   scale: 'CPCB';
   dominant: string | null;
-  pollutants: { name: string; value: number; min?: number; max?: number }[];
+  pollutants: StationPollutant[];
 }
 
-export interface OpenAQStation {
+export interface OpenAQStation extends Pick<StationSnapshot, 'aqi' | 'band' | 'dominant' | 'pollutants' | 'updatedAt'> {
   id: string;
   name: string;
   distanceMeters: number;
+  aqiAt: string | null;
   provider: string;
   owner: string;
-  pm25: { value: number; unit: string; time: string };
+  pm25?: { value: number; unit: string; time: string };
 }
 
 export type StationData = {

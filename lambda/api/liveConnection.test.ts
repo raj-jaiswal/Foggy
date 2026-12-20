@@ -74,9 +74,11 @@ test('live POST names a cancelled incoming or unconfirmed onward train',async t=
   const a = JSON.parse((await post(input)).body);
   assert.equal(spy.mock.callCount(),1);
   assert.match(a.verdictLine,/90002/);
+  assert.match(a.reason,/cancelled/);
   spy.mock.mockImplementation(async (url:string)=>Response.json(url.includes('90002') ? delayed : normal));
   const b = JSON.parse((await post(input)).body);
   assert.match(b.verdictLine,/90001/);
+  assert.match(b.reason,/upcoming/);
   for (const r of [a,b]) {
     assert.equal(r.source,'unavailable');
     assert.equal(r.verdict,'unknown');

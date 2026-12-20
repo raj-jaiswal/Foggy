@@ -26,11 +26,13 @@ export function checkTimetable(origin:string, arrival:string, onward:{id:string;
   return origin===onward.to || !(gap>0 && gap<86400000) ? {unconfirmed:onward.id} : null;
 }
 
+type Failure = {reason:string};
+const limited = {reason:'RailRadar request limit reached. Try again later.'};
 const status = { halted:false };
 
 export function createRailRadar(quota = new RailQuota(), state = status) {
   const cache = new Map<string,{until:number; run:Run}>();
-  const pending = new Map<string,Promise<Run | null>>();
+  const pending = new Map<string,Promise<Run | Failure>>();
 
   async function context(refresh = false) {
     const key = await providerKey('RAILRADAR_API_KEY');
@@ -40,7 +42,8 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
 
     async function request(number:string, token:string) {
       for (let attempt=0; attempt<2; attempt++) {
-        if (tickBudget.getStore()?.aborted || state.halted || budget <= 0 || !quota.reserve(id,Date.now())) return null;
+        if (tickBudget.getStore()?.aborted || budget <= 0) return {reason:'The connection check ran out of time or attempts.'};
+        if (state.halted || !quota.reserve(id,Date.now())) return limited;
         budget--;
         try {
           const res = await fetch(`https://api.railradar.in/v1/trains/${encodeURIComponent(number)}/live`,{
@@ -48,30 +51,34 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
           });
           if (res.status === 429) state.halted = true;
           quota.observe(id,Date.now(),res.headers);
-          if (state.halted || !quota.available(id,Date.now())) return null;
+          if (state.halted || !quota.available(id,Date.now())) return limited;
           if (res.status >= 500 && res.status < 600) continue;
-          if (res.status !== 200) return null;
+          if (res.status !== 200) return {reason:res.status === 422 ? 'RailRadar could not provide a running service.' :
+            `RailRadar returned HTTP ${res.status}.`};
           const raw = await res.text();
-          if (raw.includes(token)) return null;
-          return parseRun(JSON.parse(raw),number);
+          if (raw.includes(token)) return {reason:'RailRadar returned an invalid response.'};
+          const data = JSON.parse(raw);
+          return parseRun(data,number) ?? {reason:data?.data?.status === 'cancelled'
+            ? 'RailRadar reports this train as cancelled.' : 'RailRadar did not provide a valid live train report.'};
         } catch (error) {
           if (!(error instanceof TypeError || (error instanceof DOMException &&
-              ['TimeoutError','AbortError'].includes(error.name)))) return null;
+              ['TimeoutError','AbortError'].includes(error.name)))) return {reason:'RailRadar returned an unreadable report.'};
         }
       }
-      return null;
+      return {reason:'RailRadar did not respond successfully within the retry limit.'};
     }
 
     return async (number:string) => {
-      if (state.halted || !validNumber(number) || number.includes(key)) return null;
+      if (state.halted) return limited;
+      if (!validNumber(number) || number.includes(key)) return {reason:'Check the train number.'};
       const name = `${id}:${number}`;
       const hit = cache.get(name);
-      if (!refresh && hit && hit.until > Date.now()) return quota.available(id,Date.now()) ? hit.run : null;
+      if (!refresh && hit && hit.until > Date.now()) return quota.available(id,Date.now()) ? hit.run : limited;
       cache.delete(name);
       const active = pending.get(name);
       if (active) return active;
       const load = request(number,key).then(run => {
-        if (run && !state.halted) cache.set(name,{until:Date.now()+180000,run});
+        if (!('reason' in run) && !state.halted) cache.set(name,{until:Date.now()+180000,run});
         return run;
       }).finally(()=>pending.delete(name));
       pending.set(name,load);
@@ -82,39 +89,47 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   // One lookup context shares the two-attempt budget across both trains.
   async function resolvePair(journey: Omit<RailJourney,'origin'|'destination'> & {
     origin?:string; destination?:string;
-  }, refresh = false): Promise<{pair:RailPair} | {unconfirmed:string}> {
+  }, refresh = false): Promise<{pair:RailPair} | {unconfirmed:string;reason:string}> {
     const first = journey.incoming.id;
     const second = journey.onward.id;
     let unconfirmed = first;
+    const fail = (reason:string) => ({unconfirmed,reason});
     try {
       const load = await context(refresh);
       const {interchange,transferDate,nextDay,walkMinutes,boardingBufferMinutes,visibilityMeters} = journey;
       const midnight = time(`${transferDate}T00:00+05:30`);
       const codes = [journey.origin,interchange,journey.destination].filter(s=>s !== undefined);
-      if (!load || !validNumber(first) || !validNumber(second) || first === second ||
+      if (!load) return fail(state.halted ? limited.reason : 'RailRadar is not configured.');
+      if (!validNumber(first) || !validNumber(second) || first === second ||
           !Number.isFinite(midnight) || typeof nextDay !== 'boolean' ||
           new Set(codes).size !== codes.length || codes.some(s=>!/^[A-Z]{2,5}$/.test(s)) ||
           [walkMinutes,boardingBufferMinutes].some(n=>!Number.isSafeInteger(n) || n<0 || n>1440)) {
-        return {unconfirmed};
+        return fail('Check the train pair, station codes, date and transfer allowances.');
       }
       const a = await load(first);
-      if (!a) return {unconfirmed};
+      if ('reason' in a) return fail(a.reason);
       const origin = journey.origin ?? a.stops[0].stationCode;
-      const incoming = mapLeg(a,origin,interchange,true,Date.now());
-      if (!incoming || incoming.scheduledArrival.slice(0,10) !== transferDate) return {unconfirmed};
+      let reason = 'The interchange timing could not be verified.';
+      const explain = (message:string) => { reason = message; };
+      const incoming = mapLeg(a,origin,interchange,true,Date.now(),explain);
+      if (!incoming) return fail(reason);
+      if (incoming.scheduledArrival.slice(0,10) !== transferDate) return fail('The arrival date differs from the transfer date.');
       unconfirmed = second;
       const b = await load(second);
-      if (!b || state.halted) return {unconfirmed};
+      if ('reason' in b || state.halted) return fail('reason' in b ? b.reason : limited.reason);
       const now = Date.now();
-      if (!mapLeg(a,origin,interchange,true,now)) return {unconfirmed:first};
+      if (!mapLeg(a,origin,interchange,true,now,explain)) return {unconfirmed:first,reason};
       const destination = journey.destination ?? b.stops[b.stops.length-1].stationCode;
-      const onward = mapLeg(b,interchange,destination,false,now);
-      if (!onward || onward.serviceDate !== ist(midnight + (nextDay ? 86400000 : 0)).slice(0,10)) return {unconfirmed};
+      const onward = mapLeg(b,interchange,destination,false,now,explain);
+      if (!onward) return fail(reason);
+      if (onward.serviceDate !== ist(midnight + (nextDay ? 86400000 : 0)).slice(0,10)) return fail('The onward service date does not match the transfer.');
       const rejected = checkTimetable(origin,incoming.scheduledArrival,onward);
-      if (rejected) return rejected;
+      if (rejected) return fail(origin === onward.to
+        ? 'The onward train returns to the incoming origin.'
+        : 'The timetable must allow a transfer after arrival and within 24 hours.');
       return {pair:{asOf:ist(now),origin,interchange,destination,transferDate,nextDay,incoming,onward,
         walkMinutes,boardingBufferMinutes,visibilityMeters,backups:[]}};
-    } catch { return {unconfirmed}; }
+    } catch { return fail('The rail lookup could not be completed.'); }
   }
 
   async function verifiedPair(journey: RailJourney) {
@@ -125,7 +140,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   async function checkTrain(number:string) {
     try {
       const run = await (await context())?.(number);
-      return run && !state.halted ? nextStopPair(run,Date.now()) : null;
+      return run && !('reason' in run) && !state.halted ? nextStopPair(run,Date.now()) : null;
     } catch { return null; }
   }
 

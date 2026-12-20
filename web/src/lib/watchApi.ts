@@ -1,3 +1,4 @@
+import { demoPath } from './demoMode';
 import type {
   ShareCreated, ShareImage, ClearWatchesResponse,
   SettingsResponse,
@@ -7,8 +8,8 @@ import type {
   WatchListResponse,
   WatchResponse,
 } from '@foggy/types';
-import { getApiBase } from '@/lib/api';
-import { getOrCreateDeviceToken, isAllowedTokenOrigin } from '@/lib/device';
+import { getApiBase } from './api';
+import { getOrCreateDeviceToken, isAllowedTokenOrigin } from './device';
 
 export interface WatchCallOutcome<T> {
   status: number;
@@ -175,7 +176,7 @@ export async function createWatch(
   }
 
   const body: CreateWatchRequest = { ...request, requestId };
-  const outcome = await fetchWatchJson<WatchResponse>('/watches', {
+  const outcome = await fetchWatchJson<WatchResponse>(demoPath('/watches', 'train1Id' in body), {
     method: 'POST',
     body: JSON.stringify(body),
     signal,
@@ -206,7 +207,7 @@ export async function getWatch(
   id: string,
   signal?: AbortSignal,
 ): Promise<WatchCallOutcome<WatchResponse>> {
-  return fetchWatchJson<WatchResponse>(`/watches/${encodeURIComponent(id)}`, {
+  return fetchWatchJson<WatchResponse>(demoPath(`/watches/${encodeURIComponent(id)}`), {
     method: 'GET',
     signal,
   });

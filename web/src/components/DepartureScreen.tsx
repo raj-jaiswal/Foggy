@@ -3,7 +3,7 @@
 import { Icon } from '@/components/Icon';
 import type { ApiResult, DeparturePreview } from '@foggy/types';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { DepartureResultCard } from '@/components/DepartureResultCard';
 import { RouteFields, type RouteForm, routeLabel } from '@/components/RouteFields';
@@ -20,6 +20,8 @@ import { fetchDeparturePreview, fetchHealth, getApiBase } from '@/lib/api';
 import {
   type DepartureFormState,
   INITIAL_DEPARTURE_FORM,
+  initialRoute,
+  manualFallback,
   SAMPLE_DEPARTURE_FORM,
   validateDepartureForm,
 } from '@/lib/departureForm';
@@ -35,15 +37,41 @@ export function DepartureScreen() {
 
   const apiBase = getApiBase();
 
+  const showPreview = useCallback((response: ApiResult<DeparturePreview>, source: RouteForm['routeSource']) => {
+    setLoading(false);
+
+    if (!response.ok && source === 'mappls' && response.error.code === 'ROUTE_UNAVAILABLE') {
+      setForm(manualFallback);
+    }
+    if (!response.ok && source === 'fixture' && response.error.code === 'INVALID_DEPARTURE') {
+      setSampleMismatch(true);
+      setResult(null);
+      return;
+    }
+
+    setResult(response);
+  }, []);
+
   useEffect(() => {
-    setForm(prev => prev.deadlineDate ? prev : { ...prev, deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10) });
+    const initial = { ...INITIAL_DEPARTURE_FORM, ...initialRoute(window.location.search),
+      deadlineDate: DEPARTURE_SAMPLE_INPUT.deadline.slice(0, 10) };
+    setForm(initial);
     if (!apiBase) return;
     const controller = new AbortController();
+    if (initial.routeSource === 'mappls') {
+      const validated = validateDepartureForm(initial);
+      if (validated.ok) {
+        setLoading(true);
+        fetchDeparturePreview(validated.input, controller.signal).then(response => {
+          if (!controller.signal.aborted) showPreview(response, initial.routeSource);
+        });
+      }
+    }
     fetchHealth(controller.signal).then((res) => {
       if (!controller.signal.aborted && res.ok) setBackendMode(res.dataMode);
     });
     return () => controller.abort();
-  }, [apiBase]);
+  }, [apiBase, showPreview]);
 
   const updateField = (field: keyof Omit<DepartureFormState, keyof RouteForm>, value: string) => {
     setSampleMismatch(false);
@@ -88,16 +116,7 @@ export function DepartureScreen() {
     }
 
     setLoading(true);
-    const response = await fetchDeparturePreview(validated.input);
-    setLoading(false);
-
-    if (!response.ok && form.routeSource === 'fixture' && response.error.code === 'INVALID_DEPARTURE') {
-      setSampleMismatch(true);
-      setResult(null);
-      return;
-    }
-
-    setResult(response);
+    showPreview(await fetchDeparturePreview(validated.input), form.routeSource);
   };
 
   const preview = result?.ok ? result : null;
@@ -149,7 +168,7 @@ export function DepartureScreen() {
                 <StateBlock
                   variant="partial"
                   title="Sample inputs only work in demo mode"
-                  body="Switch to manual entry or enter both locations for OSRM."
+                  body="Switch to manual entry or enter both locations for Mappls or OSRM."
                   action={{ label: 'Switch to manual entry', onClick: switchToManualEntry }}
                 />
               ) : null}

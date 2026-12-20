@@ -97,7 +97,7 @@ export function buildTodayViewModel(
     fixture.primaryAction.kind === 'refresh' || Boolean(apiError) || Boolean(liveCurve?.reading.stale);
 
   return {
-    fixture,
+    fixture: liveCurve ? { ...fixture, fixtureLabel: undefined } : fixture,
     liveCurve,
     apiError,
     modeLabel,

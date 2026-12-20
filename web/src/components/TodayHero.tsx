@@ -108,12 +108,12 @@ export function TodayHero({
                 <button type="button" onClick={onRefresh} className={btnPrimaryClass}>
                   Refresh forecast
                 </button>
-                <Link href="/departure/" className={btnSecondaryClass}>
+                <Link href={`/departure/?${placeQuery(resolvePlace(placeLabel))}`} className={btnSecondaryClass}>
                   Plan departure
                 </Link>
               </>
             ) : (
-              <Link href="/departure/" className={btnPrimaryClass}>
+              <Link href={`/departure/?${placeQuery(resolvePlace(placeLabel))}`} className={btnPrimaryClass}>
                 {primaryActionLabel}
               </Link>
             )}

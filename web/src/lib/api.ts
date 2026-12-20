@@ -1,3 +1,4 @@
+import { demoMode, demoPath } from './demoMode';
 import type {
   StationData,
   AirWindowPreview,
@@ -116,7 +117,7 @@ export async function fetchDeparturePreview(
 
   const params = new URLSearchParams({
     deadline: input.deadline,
-    ...(input.routeSource === 'osrm' ? {
+    ...(input.routeSource === 'osrm' || input.routeSource === 'mappls' ? {
       originLat: String(input.originLat), originLng: String(input.originLng),
       destLat: String(input.destLat), destLng: String(input.destLng),
     } : { routeMinutes: String(input.routeMinutes) }),
@@ -179,6 +180,7 @@ export async function fetchConnectionPreview(
     params.set('delayMinutes', String(delayMinutes));
   }
 
+  if (demoMode()) params.set('demo', '1');
   const url = `${base}/connection/preview?${params.toString()}`;
   return fetchApiJson<ConnectionPreviewPayload>(url, 'CONNECTION_ERROR', signal);
 }
@@ -230,7 +232,7 @@ export async function evaluateConnection(
   }
 
   try {
-    const response = await fetch(`${base}/connection/evaluate`, {
+    const response = await fetch(demoPath(`${base}/connection/evaluate`), {
       method: 'POST',
       headers: {
         Accept: 'application/json',

@@ -1,5 +1,6 @@
 'use client';
 
+import { StationIndices, StationTable } from '@/components/StationIndices';
 import { Icon } from '@/components/Icon';
 import type { ApiResult, StationData, StationSnapshot, OpenAQStation } from '@foggy/types';
 import Link from 'next/link';
@@ -18,10 +19,12 @@ function distanceLabel(meters: number) {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
 }
 
+function ageMs(station: OpenAQStation | StationSnapshot, now: number) {
+  return now - Date.parse(station.updatedAt);
+}
+
 function isStale(station: OpenAQStation | StationSnapshot, now: number) {
-  if ('stale' in station && station.stale) return true;
-  const time = 'pm25' in station ? station.pm25.time : station.updatedAt;
-  return !(Date.parse(time) >= now - 24 * 60 * 60 * 1000);
+  return ageMs(station, now) > 3 * 60 * 60 * 1000;
 }
 
 const directory = (query: string) => ({
@@ -69,6 +72,7 @@ function StationList({
               </div>
               <Icon name="forward" className="text-accent transition-transform group-hover:translate-x-1" />
             </div>
+            <StationIndices station={s} synthetic={!live} />
           </SnowHoverCard>
         </li>
       ))}
@@ -112,29 +116,7 @@ function StationDetail({
       {station.pollutants.length ? (
         <FrostCard className="space-y-4">
           {station.dominant && <p className="type-h3">Dominant pollutant &middot; {station.dominant}</p>}
-          <table className="w-full text-left">
-            <caption className="type-label pb-3 text-left">
-              {live ? 'CPCB reported readings' : 'Synthetic CPCB sub-indices'}
-            </caption>
-            <thead>
-              <tr className="type-small text-muted">
-                <th scope="col">Pollutant</th>
-                {live && <th scope="col" className="text-right">Min</th>}
-                <th scope="col" className="text-right">{live ? 'Average' : 'Sub-index'}</th>
-                {live && <th scope="col" className="text-right">Max</th>}
-              </tr>
-            </thead>
-            <tbody className="type-data">
-              {station.pollutants.map((p) => (
-                <tr key={p.name} className="border-t border-line">
-                  <th scope="row" className="py-3 font-medium">{p.name}</th>
-                  {live && <td className="text-right">{p.min}</td>}
-                  <td className="text-right">{p.value}</td>
-                  {live && <td className="text-right">{p.max}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StationTable station={station} synthetic={!live} />
         </FrostCard>
       ) : (
         <StateBlock
@@ -156,16 +138,19 @@ function OpenAQReadings({ stations, detail, query, now }: {
   return (
     <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {stations.map((station) => {
-        const { pm25, provider, owner } = station;
+        const { provider, owner } = station;
         const stale = isStale(station, now);
         const content = (
           <div className="space-y-2">
             <h2 className="type-h3">{station.name}</h2>
             {stale && <strong className="type-small text-ember-ink">Stale reading</strong>}
             <p className="type-small text-muted">OpenAQ, reported by {provider}, {owner}</p>
-            <p className="type-data">PM2.5 {pm25.value} {pm25.unit}</p>
+            <p className="type-data">{station.aqi === null ? station.band : `CPCB-scale AQI ${station.aqi} · ${station.band}`}</p>
+            {station.dominant && <p className="type-small">Dominant pollutant &middot; {station.dominant}</p>}
+            {detail ? <StationTable station={station} /> : <StationIndices station={station} />}
             <p className="type-small text-muted">
-              Measured {formatIstDateTime(pm25.time)} &middot; {distanceLabel(station.distanceMeters)} away
+              Measured {formatIstDateTime(station.updatedAt)} &middot; {Math.max(0, Math.floor(ageMs(station, now) / 60000))} min ago
+              {' '}&middot; {distanceLabel(station.distanceMeters)} away
             </p>
           </div>
         );
@@ -206,18 +191,20 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
   }, [city, id, lat, lng, key]);
 
   const now = loaded?.now ?? 0;
-  const liveList = result?.ok && result.dataMode === 'live' && !detail;
+  const recent = (s: OpenAQStation | StationSnapshot) => ageMs(s, now) <= 7 * 24 * 60 * 60 * 1000;
+  const visible = result?.ok ? result.stations.filter(recent) : [];
+  const older = detail ? 0 : visible.filter(s => isStale(s, now)).length;
   const readings = (stale: boolean) => {
     if (!result?.ok) return null;
-    const include = (s: OpenAQStation | StationSnapshot) => !liveList || isStale(s, now) === stale;
+    const include = (s: OpenAQStation | StationSnapshot) => recent(s) && (detail || isStale(s, now) === stale);
     if (result.source === 'openaq') {
       return <OpenAQReadings stations={result.stations.filter(include)} detail={detail} query={query} now={now} />;
     }
+    const stations = result.stations.filter(include).map(s => ({ ...s, stale: isStale(s, now) }));
     return detail
-      ? <StationDetail city={query} live={result.source === 'CPCB'} station={result.stations[0]} />
-      : <StationList city={query} live={result.source === 'CPCB'} stations={result.stations.filter(include)} />;
+      ? <StationDetail city={query} live={result.source === 'CPCB'} station={stations[0]} />
+      : <StationList city={query} live={result.source === 'CPCB'} stations={stations} />;
   };
-  const older = liveList ? result.stations.filter(s => isStale(s, now)).length : 0;
 
   return (
     <main className="w-full">
@@ -263,12 +250,12 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
           <div className="space-y-6">
             {result.source === 'CPCB' && (
               <p className="type-small max-w-3xl text-muted">
-                The CPCB index requires documented units and 24-hour averages for most pollutants
-                (8 hours for CO and ozone). This feed doesn&apos;t confirm units or averaging periods,
-                so Foggy shows reported values without claiming an AQI.
+                These reported averages lack documented units and averaging periods. Foggy leaves them unscored.
               </p>
             )}
-            {older > 0 && older === result.stations.length ? (
+            {!visible.length ? (
+              <StateBlock variant="empty" title="No readings in the past seven days." body="Check another station or city." action={detail ? directory(query) : airWindow} />
+            ) : older > 0 && older === visible.length ? (
               <p className="type-body">Only stale readings are available for {label}. No recent station data.</p>
             ) : readings(false)}
             {older > 0 && (

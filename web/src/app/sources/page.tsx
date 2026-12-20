@@ -8,15 +8,9 @@ import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelLantern } from '@/components/winter/PixelDoodles';
 import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
-import {
-  fetchAirWindow,
-  fetchConnectionPreview,
-  fetchDeparturePreview,
-  fetchFogCurve,
-  fetchHealth,
-} from '@/lib/api';
-import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { parsePlace } from '@/lib/place';
+import { fetchAirWindow, fetchDeparturePreview, fetchFogCurve, fetchHealth } from '@/lib/api';
+import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
 import { formatIstDateTime } from '@/lib/forecastText';
 
 type Source = {
@@ -46,9 +40,8 @@ export default function SourcesPage() {
     Promise.all([
       fetchFogCurve(place.lat, place.lng, signal),
       fetchAirWindow(place.lat, place.lng, undefined, signal),
-      fetchConnectionPreview(undefined, signal),
       departure,
-    ]).then(([weather, air, rail, route]) => {
+    ]).then(([weather, air, route]) => {
       if (signal.aborted) return;
       setRows([
         {
@@ -69,15 +62,14 @@ export default function SourcesPage() {
         },
         {
           name: 'Rail connection',
-          ...(rail.ok && (rail.source === 'unavailable' || rail.verdict === 'cannot confirm'
-            ? { badge: 'Idle', note: 'Enter a train pair and interchange to check a connection.' }
-            : { badge: 'Demo fixture', source: rail.source, fetched: rail.asOf, timeLabel: 'Example time' })),
+          source: 'RailRadar',
+          note: 'Checked live on the connection screen for the train pair you enter.',
         },
         {
           name: 'Departure route',
+          source: 'manual entry, Mappls or OSRM driving estimate',
           ...(route && {
-            badge: route.source === 'manual' ? 'Manual' : 'Demo fixture',
-            source: route.source === 'manual' ? 'Manual route estimate' : route.source,
+            badge: route.source === 'manual' ? 'Manual sample' : 'Demo fixture',
             fetched: route.received,
             timeLabel: 'Preview received',
           }),
@@ -130,6 +122,19 @@ export default function SourcesPage() {
             ))}
           </ul>
         )}
+        <FrostCard className="mt-5 space-y-2">
+          <h2 className="type-h3">Data credits</h2>
+          <ul className="type-small space-y-2 text-muted">
+            <li>
+              <a className="underline" href="https://open-meteo.com/">Open-Meteo</a> supplies weather and air quality forecasts
+              under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+              Foggy uses them to calculate fog and air windows.
+            </li>
+            <li><a className="underline" href="https://openaq.org/">OpenAQ</a> and its reporting partners supply station readings and hourly pollutant data.</li>
+            <li><a className="underline" href="https://railradar.in/">RailRadar</a> supplies train delays, platform reports and arrival and departure estimates.</li>
+            <li><a className="underline" href="https://www.data.gov.in/">data.gov.in</a> publishes CPCB station readings.</li>
+          </ul>
+        </FrostCard>
       </div>
     </main>
   );

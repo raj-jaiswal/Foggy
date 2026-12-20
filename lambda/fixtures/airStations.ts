@@ -1,3 +1,4 @@
+import { aqiBand } from '../core/aqi.ts';
 import type { StationSnapshot } from '../../packages/types/fixtureViews.ts';
 
 // Synthetic CPCB sub-indices, not concentrations or station observations.
@@ -13,7 +14,7 @@ const rows = [
 
 export function airStations(now: number): StationSnapshot[] {
   return rows.map(([id,name,minutes,band,indices]) => {
-    const values = pollutants.map((name,i) => ({name,value:indices[i]}));
+    const values = pollutants.map((name,i) => ({name,value:indices[i],subIndex:indices[i],band:aqiBand(indices[i])}));
     const highest = values.reduce((a,b) => a.value >= b.value ? a : b);
     return {
       id, name, band, scale:'CPCB', stale:minutes > 60, age:`${minutes} min ago`,

@@ -115,16 +115,6 @@ const BASE_FRESHNESS: TodayFreshnessItem[] = [
 
 const BASE_WATCHES: TodayWatchItem[] = [
   {
-    id: 'dep-paper-2',
-    kindLabel: 'Departure',
-    kind: 'departure',
-    title: 'Paper 2, 09:00',
-    detail: 'Suggested leave 05:40 · +8 min forecast fog buffer',
-    value: '04:55',
-    verdict: 'safe',
-    href: '/watch/wake/?id=dep-paper-2',
-  },
-  {
     id: 'conn-12345',
     kindLabel: 'Connection',
     kind: 'connection',
@@ -147,16 +137,6 @@ const BASE_WATCHES: TodayWatchItem[] = [
 ];
 
 const STALE_WATCHES: TodayWatchItem[] = [
-  {
-    id: 'dep-paper-2',
-    kindLabel: 'Departure · historical 14:18',
-    kind: 'departure',
-    title: 'Paper 2, 09:00',
-    detail: 'Last suggestion at 14:18; refresh before acting',
-    value: '04:55 (old)',
-    verdict: 'unknown',
-    href: '/watch/wake/?id=dep-paper-2',
-  },
   {
     id: 'conn-12345',
     kindLabel: 'Connection · unverified',

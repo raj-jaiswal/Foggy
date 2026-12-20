@@ -48,7 +48,10 @@ export function handler(event: ApiEvent | Tick) {
 
 /** Dispatch HTTP API events with a server-selected watch store. */
 export async function route(event: ApiEvent, store: WatchStore | null) {
-  const dataMode = process.env.DATA_MODE === 'live' ? 'live' : 'fixtures';
+  const demoRequest = event.queryStringParameters?.demo === '1' && [
+    'GET /connection/preview', 'POST /connection/evaluate', 'POST /watches', 'GET /watches/{id}',
+  ].includes(event.routeKey);
+  const dataMode = !demoRequest && process.env.DATA_MODE === 'live' ? 'live' : 'fixtures';
   if (['POST /share','POST /share/card','GET /share'].includes(event.routeKey)) return shareResponse(event,store);
   if (event.routeKey === 'GET /health') {
     if (!store) return json(503,{ok:false,error:{
@@ -67,7 +70,9 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
     return json(result.ok ? 200 : 400, result);
   }
   if (event.routeKey === 'GET /connection/preview') {
-    return json(200, connectionResponse(event.queryStringParameters, dataMode));
+    const query = {...event.queryStringParameters};
+    if (demoRequest) delete query.demo;
+    return json(200, connectionResponse(query, dataMode));
   }
   if (event.routeKey === 'GET /departure/preview') {
     const result = await departureResponse(event.queryStringParameters, dataMode);
