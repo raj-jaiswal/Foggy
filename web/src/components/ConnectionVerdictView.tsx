@@ -1,4 +1,5 @@
 import type { ConnectionEvaluation, StorageMode } from '@foggy/types';
+import { CutoffCountdown } from '@/components/CutoffCountdown';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelTrain } from '@/components/winter/PixelDoodles';
 import { formatIstDateTime, formatIstHour } from '@/lib/forecastText';
@@ -56,6 +57,10 @@ export function ConnectionVerdictView({
               >
                 {evaluated.verdictLine}
               </h1>
+              <p className="type-small text-ink">
+                Latest arrival: <strong>{formatIstHour(evaluated.impossibleAt)} IST</strong>
+                <CutoffCountdown at={evaluated.impossibleAt} referenceNow={evaluated.computedAt} demo={evaluated.dataMode !== 'live'} />
+              </p>
             </div>
             <PixelTrain className="hidden h-14 w-16 shrink-0 sm:block" />
           </div>
