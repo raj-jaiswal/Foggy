@@ -176,7 +176,7 @@ export async function createWatch(
   }
 
   const body: CreateWatchRequest = { ...request, requestId };
-  const outcome = await fetchWatchJson<WatchResponse>(demoPath('/watches'), {
+  const outcome = await fetchWatchJson<WatchResponse>(demoPath('/watches', 'train1Id' in body), {
     method: 'POST',
     body: JSON.stringify(body),
     signal,

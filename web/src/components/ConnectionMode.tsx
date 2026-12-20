@@ -31,8 +31,8 @@ function ModeGate({ children }: { children: ReactNode }) {
   if (mode === 'demo') return (
     <>
       <p className={`${pageContainerClass} type-small py-3`}>
-        Demo mode · recorded data{' '}
-        <a href="?mode=live" className="underline">Return to live</a>
+        Demo mode · recorded data, to keep provider calls for real checks.{' '}
+        <a href="?mode=live" className="underline">Check a real train live</a>
       </p>
       {children}
     </>

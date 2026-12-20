@@ -3,7 +3,7 @@ import test from 'node:test';
 import {QueryCommand,TransactWriteItemsCommand,type AttributeValue} from '@aws-sdk/client-dynamodb';
 import { evaluationResponse } from '../api/evaluateConnection.ts';
 import { departurePlan } from '../api/watchActions.ts';
-import { MemoryWatchStore } from '../storage/watchStore.ts';
+import { MemoryWatchStore, scheduled } from '../storage/watchStore.ts';
 import { DynamoWatchStore } from '../storage/dynamoWatchStore.ts';
 import type { ConnectionWatch,DepartureWatchInput } from '../../packages/types/index.ts';
 import type { Notice } from '../adapters/watchEmail.ts';
@@ -15,7 +15,30 @@ import {runTick} from './tick.ts';
 
 const start=Date.parse('2026-12-18T07:20:00+05:30');
 const createdAt=new Date(start).toISOString();
-const interval=600000;
+const interval=3600000;
+const tenMinutes=600000;
+
+for (const [name,offset,age,wait] of [
+  ['far cutoff waits until six hours before',9,0,3],
+  ['near cutoff checks hourly even for an older watch',2,13,1],
+  ['exactly six hours checks hourly',6,0,1],
+  ['exactly two hours past still checks hourly',-2,10,1],
+  ['more than two hours past stops without history',-2.01,10,365*24],
+  ['missing cutoff checks hourly before twelve hours',null,11,1],
+  ['missing cutoff stops at twelve hours',null,12,365*24],
+  ['invalid cutoff checks hourly before twelve hours','invalid',11,1],
+  ['invalid cutoff stops after twelve hours','invalid',13,365*24],
+] as const) {
+  test(name,t=>{
+    t.mock.method(Date,'now',()=>start);
+    const watch=connection();
+    watch.createdAt=new Date(start-age*interval).toISOString();
+    watch.verdict.impossibleAt=typeof offset==='number' ? new Date(start+offset*interval).toISOString() : offset;
+    const before=structuredClone(watch);
+    assert.deepEqual(scheduled(watch),{...before,nextCheckAt:(start+wait*interval)/1000});
+    assert.deepEqual(watch,before);
+  });
+}
 function connection(id='one'):ConnectionWatch {
   const inputs={train1Id:'DEMO-IN',train2Id:'DEMO-OUT',interchange:'DDU',serviceDate:'2026-12-18',
     walkMinutes:8,boardingBuffer:4,fixtureCase:'safe'} as const;
@@ -37,7 +60,7 @@ test('due transition mails once across simultaneous ticks and an unchanged reche
   const saved=await store.read('a','one');
   assert.ok(saved?.kind==='connection');
   assert.equal(saved.verdict.verdict,'safe');
-  assert.equal(saved.nextCheckAt,now/1000+600);
+  assert.equal(saved.nextCheckAt,now/1000+3600);
   assert.equal(saved.lastNotifiedVerdict,'safe');
   assert.equal(saved.lastNotifiedAt,new Date(now).toISOString());
   assert.equal(sent[0].subject,'Connection at DDU: safe');
@@ -80,17 +103,19 @@ test('wake crossing mails once and a failed evaluation still advances the due ti
   const bad=connection();
   await store.createOrReturn('a','bad',{...bad,inputs:{...bad.inputs,interchange:'XYZ'}});
   const sent:Notice[]=[];
-  for (let i=0;i<2;i++) {
-    now+=interval;
+  for (const step of [tenMinutes,interval-tenMinutes]) {
+    now+=step;
     await runTick(store,async n=>{sent.push(n);});
-    assert.equal((await store.read('a','one'))?.nextCheckAt,now/1000+600);
+    assert.equal((await store.read('a','wake'))?.nextCheckAt,now/1000+600);
   }
+  assert.equal((await store.read('a','one'))?.nextCheckAt,now/1000+3600);
   assert.equal(sent.length,1);
   assert.equal(sent[0].subject,'Departure: Wake up');
   assert.match(sent[0].body,/07:26 IST/);
 });
 
-test('Dynamo queries only due index ranges and merges at most 25 watches oldest first',async()=>{
+test('Dynamo queries only due index ranges and merges at most 25 watches oldest first',async t=>{
+  t.mock.method(Date,'now',()=>start);
   const rows:Record<string,AttributeValue>[]=[];
   const store=new DynamoWatchStore('Test',async cmd=>{
     if (cmd instanceof TransactWriteItemsCommand) {
@@ -108,7 +133,7 @@ test('Dynamo queries only due index ranges and merges at most 25 watches oldest 
   });
   for (let i=0;i<27;i++) await store.createOrReturn('a',String(i),connection(String(i)));
   assert.equal((await store.due(0)).length,0);
-  assert.equal((await store.due(Date.now()/1000+601)).length,25);
+  assert.equal((await store.due(start/1000+3600)).length,25);
 });
 
 test('an ambiguous acknowledgement retries the marker without resending the email',async t=>{
@@ -204,14 +229,14 @@ test('overnight IST quiet hours hold both changes until the end and release them
   let now=start;
   t.mock.method(Date,'now',()=>now);
   const store=new MemoryWatchStore();
-  await store.writeSettings('a',{quietHoursStart:'22:00',quietHoursEnd:'07:50',defaultPrepMinutes:45,alertThresholdMeters:1000});
+  await store.writeSettings('a',{quietHoursStart:'22:00',quietHoursEnd:'09:20',defaultPrepMinutes:45,alertThresholdMeters:1000});
   const inputs:DepartureWatchInput={kind:'departure',routeId:'patna-demo',mode:'car',deadline:'2026-12-18T09:00:00+05:30'};
   const plan=await departurePlan(inputs,now,'fixtures');
   assert.ok(plan);
   await store.createOrReturn('a','wake',{kind:'departure',id:'wake',createdAt,plan,inputs});
   await store.createOrReturn('a','one',connection());
   const sent:Notice[]=[];
-  for (const expected of [0,0,2,2]) {
+  for (const expected of [0,2,2]) {
     now+=interval;
     await runTick(store,async n=>{sent.push(n);});
     assert.equal(sent.length,expected);
