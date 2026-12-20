@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ConnectionVerdictView } from '@/components/ConnectionVerdictView';
+import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { btnSecondaryClass } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
@@ -142,11 +143,7 @@ export function ConnectionVerdictScreen({ fixtureCase }: ConnectionVerdictScreen
             body="Connect to the Foggy server to check this connection."
           />
         ) : loading ? (
-          <StateBlock
-            variant="loading"
-            title="Checking your transfer…"
-            body="Evaluating arrival times and walking allowances."
-          />
+          <Skeleton />
         ) : apiError ? (
           <StateBlock
             variant="error"

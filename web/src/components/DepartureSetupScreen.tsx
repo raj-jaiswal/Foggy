@@ -5,6 +5,7 @@ import type { SettingsResponse, DepartureWatch, StorageMode, WakePlan } from '@f
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { DepartureSavePanel } from '@/components/DepartureSavePanel';
+import { buildIstDeadline, DepartureDeadlineFields } from '@/components/DepartureDeadlineFields';
 import { driving, emptyCoords, RouteFields, type RouteForm, routeRequest } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
 import { FrostCard } from '@/components/winter/FrostCard';
@@ -27,17 +28,18 @@ const MODES: readonly { id: WakePlan['mode']; label: string }[] = [
   { id: 'car', label: 'Car' },
   { id: 'auto', label: 'Auto' },
 ];
-
 function parseWholeMinute(raw: string): number | null {
   const trimmed = raw.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const n = Number(trimmed);
   return Number.isSafeInteger(n) && n >= 0 && n <= 1440 ? n : null;
 }
-
 /** Render Departure setup (sample demo) wired to POST /watches. */
 export function DepartureSetupScreen() {
   const [mode, setMode] = useState<WakePlan['mode']>(DEPARTURE_WATCH_DEFAULTS.mode);
+  const [tripLabel, setTripLabel] = useState('');
+  const [deadlineDate, setDeadlineDate] = useState(() => DEPARTURE_WATCH_DEFAULTS.deadline.slice(0, 10));
+  const [deadlineTime, setDeadlineTime] = useState(() => DEPARTURE_WATCH_DEFAULTS.deadline.slice(11, 16));
   const [walkInput, setWalkInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.parkAndWalkMinutes ?? 5));
   const [bufferInput, setBufferInput] = useState(String(DEPARTURE_WATCH_DEFAULTS.bufferMinutes ?? 10));
   const [prepOverride, setPrepInput] = useState<string>();
@@ -49,42 +51,25 @@ export function DepartureSetupScreen() {
   const [estimate, setEstimate] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [savedOutcome, setSavedOutcome] = useState<{
-    watch: DepartureWatch;
-    storageMode: StorageMode;
-  } | null>(null);
+  const [savedOutcome, setSavedOutcome] = useState<{ watch: DepartureWatch; storageMode: StorageMode } | null>(null);
   const [saveError, setSaveError] = useState<{ message: string; unconfirmed: boolean } | null>(null);
   const saveInFlight = useRef(false);
   const apiBase = getApiBase();
-
   const clearOutcome = useCallback(() => {
-    setValidationError(null);
-    setSavedOutcome(null);
-    setSaveError(null);
+    setValidationError(null); setSavedOutcome(null); setSaveError(null);
   }, []);
-
   const checkRoute = useCallback(async (form: RouteForm, signal?: AbortSignal) => {
     const route = routeRequest(form);
-    clearOutcome();
-    setEstimate(undefined);
-    if (!route || !('originLat' in route)) {
-      setValidationError('Enter both valid coordinate pairs.');
-      return;
-    }
+    clearOutcome(); setEstimate(undefined);
+    if (!route || !('originLat' in route)) { setValidationError('Enter both valid coordinate pairs.'); return; }
     setRouting(true);
-    const result = await fetchDeparturePreview({
-      ...route, deadline: DEPARTURE_WATCH_DEFAULTS.deadline, bufferMinutes: 0, prepMinutes: 0,
-    }, signal);
+    const result = await fetchDeparturePreview({ ...route, deadline: DEPARTURE_WATCH_DEFAULTS.deadline, bufferMinutes: 0, prepMinutes: 0 }, signal);
     if (signal?.aborted) return;
     setRouting(false);
-    if (result.ok) {
-      setEstimate(result.routeMinutes);
-      return result.routeMinutes;
-    }
+    if (result.ok) { setEstimate(result.routeMinutes); return result.routeMinutes; }
     if (route.routeSource === 'mappls' && result.error.code === 'ROUTE_UNAVAILABLE') setRouteForm(manualFallback);
     setValidationError(result.error.message);
   }, [clearOutcome]);
-
   useEffect(() => {
     const controller = new AbortController();
     const initial = initialRoute(window.location.search);
@@ -131,13 +116,22 @@ export function DepartureSetupScreen() {
     saveInFlight.current = true;
     setSaving(true);
     clearOutcome();
+    const deadline = buildIstDeadline(deadlineDate, deadlineTime);
+    if (!deadline) {
+      saveInFlight.current = false;
+      setSaving(false);
+      setValidationError('Enter a valid arrival date and time in IST.');
+      return;
+    }
 
     let outcome: Awaited<ReturnType<typeof createWatch>>;
     try {
+      const trimmedLabel = tripLabel.trim();
       outcome = await createWatch({
         kind: 'departure',
         ...route,
-        deadline: DEPARTURE_WATCH_DEFAULTS.deadline,
+        ...(trimmedLabel ? { label: trimmedLabel } : {}),
+        deadline,
         mode,
         parkAndWalkMinutes,
         bufferMinutes,
@@ -203,14 +197,17 @@ export function DepartureSetupScreen() {
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
           <FrostCard className="space-y-6 lg:col-span-7">
             <section aria-label="Departure setup inputs" className="space-y-5">
-              <div className="space-y-1.5 rounded-[var(--radius-sm)] border border-line bg-bg/70 p-4">
-                <p className="type-label text-accent">Arrival target · next 09:00 IST</p>
-                <p className="type-small text-muted">
-                  {destination
-                    ? `Manual travel time uses the forecast for ${destination.label}. For a different destination, select Mappls or OSRM and enter both locations.`
-                    : 'The worked example uses the next 09:00 IST deadline only. You can edit the 26-minute travel time.'}
-                </p>
-              </div>
+              <DepartureDeadlineFields
+                label={tripLabel}
+                date={deadlineDate}
+                time={deadlineTime}
+                onLabelChange={(v) => { setTripLabel(v); clearOutcome(); }}
+                onDateChange={(v) => { setDeadlineDate(v); clearOutcome(); }}
+                onTimeChange={(v) => { setDeadlineTime(v); clearOutcome(); }}
+                hint={destination
+                  ? `Manual travel time uses the forecast for ${destination.label}. For a different destination, select Mappls or OSRM and enter both locations.`
+                  : 'Defaults to the next 09:00 IST. Adjust date, time or add a label before saving.'}
+              />
 
               <form onSubmit={handleSubmit} noValidate>
                 <fieldset disabled={saving || routing || destination === undefined} className="min-w-0 space-y-5">

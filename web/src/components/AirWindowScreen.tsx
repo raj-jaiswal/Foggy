@@ -5,6 +5,7 @@ import type { AirWindowPreview, ApiResult } from '@foggy/types';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
+import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelAirBreeze } from '@/components/winter/PixelDoodles';
@@ -195,11 +196,7 @@ export function AirWindowScreen() {
         {!apiBase ? (
           <StateBlock variant="error" title="Air Window preview unavailable" body="Connect to the Foggy server to compare outdoor air windows." />
         ) : loading ? (
-          <StateBlock
-            variant="loading"
-            title="Finding cleaner air windows…"
-            body={`Checking ${durationMinutes}-minute forecast slots for ${place.label}.`}
-          />
+          <Skeleton />
         ) : apiError ? (
           <StateBlock
             variant="error"
@@ -271,7 +268,7 @@ export function AirWindowScreen() {
                   ) : null}
                 </div>
                 <p className="type-small text-muted">
-                  Modelled PM2.5 comparison only — not a live station reading and not medical or exercise advice.
+                  Ranked by hourly forecast PM2.5 (µg/m³) rather than AQI because Open-Meteo provides hourly PM2.5 concentrations without verified CPCB 24-hour sub-index averaging windows. Not a live station reading or medical advice.
                 </p>
               </section>
             </FrostCard>

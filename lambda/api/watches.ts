@@ -107,7 +107,7 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
       const createdAt = new Date(ms).toISOString();
       let watch: SavedWatch;
       if ('kind' in inputs) {
-        const allowed = ['kind','routeId','deadline','mode','parkAndWalkMinutes','bufferMinutes','prepMinutes'];
+        const allowed = ['kind','routeId','label','deadline','mode','parkAndWalkMinutes','bufferMinutes','prepMinutes'];
         const timed = inputs.routeSource === 'manual' || inputs.routeSource === 'mappls';
         const paired = inputs.routeSource === 'osrm' || inputs.routeSource === 'mappls';
         if (timed || paired) allowed.push('routeSource');
@@ -115,7 +115,8 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
         if (mode === 'live' && inputs.routeSource === 'manual') allowed.push('destLat','destLng');
         if (paired) allowed.push('originLat','originLng','destLat','destLng');
         if (inputs.kind !== 'departure' || Object.keys(inputs).some(k => !allowed.includes(k)) || typeof inputs.deadline !== 'string' ||
-            typeof inputs.mode !== 'string' || typeof inputs.routeId !== 'string') {
+            typeof inputs.mode !== 'string' || typeof inputs.routeId !== 'string' ||
+            (inputs.label !== undefined && (typeof inputs.label !== 'string' || inputs.label.trim().length > 80))) {
           return await rejected(400,'BAD_INPUT','Supply Departure inputs without travel or fog overrides.');
         }
         if (inputs.routeSource) {

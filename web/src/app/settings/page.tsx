@@ -5,14 +5,17 @@ import type { ClearWatchesResponse, DeviceSettings, SettingsResponse } from '@fo
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { FrostCard } from '@/components/winter/FrostCard';
+import { Skeleton } from '@/components/Skeleton';
 import { PixelFogMascot } from '@/components/winter/PixelDoodles';
 import {
   btnDangerClass,
   btnPrimaryClass,
   btnSecondaryClass,
+  pillToggleClass,
   winterInputClass,
 } from '@/components/winter/PlayfulControls';
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
+import { demoMode } from '@/lib/demoMode';
 import { parsePlace, placeQuery } from '@/lib/place';
 import { fetchWatchJson } from '@/lib/watchApi';
 
@@ -33,8 +36,15 @@ export default function SettingsPage() {
   const [memory, setMemory] = useState(false);
   const [busy, setBusy] = useState(true);
   const [confirming, setConfirming] = useState(false);
+  const [useDemo, setUseDemo] = useState(true);
   const [message, setMessage] = useState('');
   const [clearMessage, setClearMessage] = useState('');
+
+  const selectFlowMode = (demo: boolean) => {
+    setUseDemo(demo);
+    try { localStorage.setItem('foggy-demo', demo ? '1' : '0'); } catch { /* ignore */ }
+    setMessage(demo ? 'Connection flow set to Demo mode (recorded data).' : 'Connection flow set to Live mode (RailRadar).');
+  };
 
   const apply = useCallback((result: SettingsResponse, success: string) => {
     setBusy(false);
@@ -50,6 +60,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (window.location.search) setHome(`/?${placeQuery(parsePlace(window.location.search))}`);
+    setUseDemo(demoMode());
     const controller = new AbortController();
     fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(
       ({ response }) => {
@@ -133,11 +144,7 @@ export default function SettingsPage() {
       <div className={`${pageContainerClass} py-10`}>
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
-            {!values && busy && (
-              <FrostCard>
-                <p className="type-body text-muted">Loading your settings…</p>
-              </FrostCard>
-            )}
+            {!values && busy && <Skeleton />}
 
             {values && (
               <FrostCard>
@@ -228,7 +235,17 @@ export default function SettingsPage() {
             {message && <p role="status" className="type-small font-medium text-ink">{message}</p>}
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="space-y-4 lg:col-span-5">
+            {values && (
+              <FrostCard className="space-y-3">
+                <h2 className="type-h2">Connection flow mode</h2>
+                <p className="type-small text-muted">Choose recorded demo data or live RailRadar checks on this browser.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button type="button" aria-pressed={useDemo} onClick={() => selectFlowMode(true)} className={pillToggleClass(useDemo)}>Demo</button>
+                  <button type="button" aria-pressed={!useDemo} onClick={() => selectFlowMode(false)} className={pillToggleClass(!useDemo)}>Live</button>
+                </div>
+              </FrostCard>
+            )}
             {values && (
               <FrostCard tone={confirming ? 'blocked' : 'ice'} className="space-y-4">
                 <section aria-label="Saved watches" className="space-y-3">

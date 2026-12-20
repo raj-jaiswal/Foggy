@@ -7,6 +7,7 @@ import type { RouteCoordinates, DeparturePreview, WakePlan, FogBand, ApiResult, 
 export type DepartureWatchInput = {
   kind: 'departure';
   routeId: string;
+  label?: string;
   deadline: string;
   mode: WakePlan['mode'];
   parkAndWalkMinutes?: number;

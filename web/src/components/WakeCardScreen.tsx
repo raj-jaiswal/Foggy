@@ -206,7 +206,7 @@ export function WakeCardScreen() {
                 <div className="flex items-start justify-between gap-6">
                   <div className="space-y-1.5">
                     <p className="type-label text-ember-ink">
-                      Wake card · {watch.inputs.routeId} ({watch.inputs.mode})
+                      Wake card{watch.inputs.label ? ` · ${watch.inputs.label}` : ''} · {watch.inputs.routeId} ({watch.inputs.mode})
                     </p>
                     <p className="type-small text-muted">Wake up by</p>
                     <h1 className="type-data-display">{formatIstHour(watch.plan.wakeBy)} IST</h1>
