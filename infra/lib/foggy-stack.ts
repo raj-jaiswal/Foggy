@@ -63,6 +63,7 @@ export class FoggyStack extends Stack {
         DATA_MODE: 'live', TABLE_NAME: table.tableName,
         SHARE_BUCKET: images.bucketName, SITE_URL: process.env.SITE_URL?.trim() ?? '',
         SES_FROM_ADDRESS: sender, WAKE_EMAIL: process.env.WAKE_EMAIL?.trim() || sender,
+        RAILRADAR_MONTHLY_BUDGET: '450',
       },
     });
     router.addToRolePolicy(new iam.PolicyStatement({
