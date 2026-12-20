@@ -1,0 +1,132 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "90002",
+    "trainName": "Demo Superfast Express",
+    "startDate": "2026-12-18",
+    "lastUpdatedAt": "2026-12-18T08:05:00+05:30",
+    "status": "running",
+    "train": {
+      "number": "90002",
+      "name": "Demo Superfast Express",
+      "type": "Express",
+      "category": "Express",
+      "source": {
+        "code": "PNBE",
+        "name": "Patna Jn",
+        "lat": 25.6017,
+        "lng": 85.1373
+      },
+      "destination": {
+        "code": "NDLS",
+        "name": "New Delhi",
+        "lat": 28.6431,
+        "lng": 77.2197
+      },
+      "distance": 1000.4,
+      "duration": 720,
+      "avgSpeed": 55,
+      "maxSpeed": 110,
+      "totalHalts": 8
+    },
+    "isLive": true,
+    "trackingMode": "real-time",
+    "previousHalt": {
+      "stationCode": "ARA",
+      "stationName": "Ara Jn",
+      "sequence": 2,
+      "distance": 58.2
+    },
+    "nextHalt": {
+      "stationCode": "DDU",
+      "stationName": "Pt. Deen Dayal Upadhyaya Jn",
+      "sequence": 3,
+      "distance": 100.6
+    },
+    "delayMinutes": 47,
+    "currentLocation": {
+      "stationCode": "ARA",
+      "stationName": "Ara Jn",
+      "sequence": 2,
+      "status": "departed",
+      "isHalt": true,
+      "distanceFromOriginKm": 58.2,
+      "distanceFromLastStationKm": 0,
+      "speedKmh": 64.0,
+      "delayMinutes": 47
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "stationCode": "PNBE",
+        "stationName": "Patna Jn",
+        "isHalt": true,
+        "status": "departed",
+        "provenance": "observed",
+        "distance": 0,
+        "scheduledDeparture": "2026-12-18T06:10:00+05:30",
+        "departureDay": 1,
+        "actualDeparture": "2026-12-18T06:57:00+05:30",
+        "delayDeparture": 47,
+        "platform": "4",
+        "speedToNextStationKmph": 72.5
+      },
+      {
+        "stationCode": "ARA",
+        "stationName": "Ara Jn",
+        "sequence": 2,
+        "isHalt": true,
+        "status": "departed",
+        "provenance": "observed",
+        "distance": 58.2,
+        "scheduledArrival": "2026-12-18T06:52:00+05:30",
+        "arrivalDay": 1,
+        "actualArrival": "2026-12-18T07:39:00+05:30",
+        "scheduledDeparture": "2026-12-18T06:54:00+05:30",
+        "departureDay": 1,
+        "actualDeparture": "2026-12-18T07:41:00+05:30",
+        "delayArrival": 47,
+        "delayDeparture": 47,
+        "platform": "2",
+        "speedToNextStationKmph": 72.5
+      },
+      {
+        "stationCode": "DDU",
+        "stationName": "Pt. Deen Dayal Upadhyaya Jn",
+        "sequence": 3,
+        "isHalt": true,
+        "status": "upcoming",
+        "provenance": "predicted",
+        "distance": 100.6,
+        "scheduledArrival": "2026-12-18T08:00:00+05:30",
+        "arrivalDay": 1,
+        "actualArrival": "2026-12-18T08:47:00+05:30",
+        "scheduledDeparture": "2026-12-18T08:05:00+05:30",
+        "departureDay": 1,
+        "delayArrival": 47,
+        "platform": "3",
+        "speedToNextStationKmph": 72.5,
+        "actualDeparture": "2026-12-18T08:52:00+05:30",
+        "delayDeparture": 47
+      },
+      {
+        "stationCode": "BXR",
+        "stationName": "Buxar",
+        "sequence": 4,
+        "isHalt": true,
+        "status": "upcoming",
+        "provenance": "predicted",
+        "distance": 148.6,
+        "scheduledArrival": "2026-12-18T09:20:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-12-18T09:22:00+05:30",
+        "departureDay": 1,
+        "speedToNextStationKmph": 72.5
+      }
+    ]
+  },
+  "meta": {
+    "timestamp": "2026-12-18T08:05:00+05:30",
+    "traceId": "0f4b2c1e-1111-4a2b-9c3d-000000000003"
+  }
+}

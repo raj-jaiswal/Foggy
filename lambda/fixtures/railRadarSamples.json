@@ -1,0 +1,182 @@
+{
+  "provenance": "Synthetic contract samples based on https://railradar.in/docs/live-train-status and /docs/rate-limits. No authenticated captures.",
+  "normal": {
+    "success": true,
+    "meta": {
+      "source": "hybrid",
+      "timestamp": "2026-12-18T07:50:00+05:30"
+    },
+    "data": {
+      "trainNumber": "12002",
+      "trainName": "Synthetic express",
+      "train": {
+        "number": "12002"
+      },
+      "startDate": "2026-12-18",
+      "lastUpdatedAt": "2026-12-18T07:49:15+05:30",
+      "isLive": true,
+      "status": "running",
+      "trackingMode": "real-time",
+      "exceptions": [],
+      "route": [
+        {
+          "sequence": 1,
+          "stationCode": "PRYJ",
+          "stationName": "Origin",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledDeparture": "2026-12-18T07:00:00+05:30"
+        },
+        {
+          "sequence": 2,
+          "stationCode": "DDU",
+          "stationName": "Interchange",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T08:25:00+05:30",
+          "scheduledDeparture": "2026-12-18T08:29:00+05:30",
+          "actualArrival": "2026-12-18T08:25:00+05:30",
+          "actualDeparture": "2026-12-18T08:29:00+05:30",
+          "delayArrival": 0,
+          "delayDeparture": 0,
+          "platform": "1",
+          "provenance": "predicted"
+        },
+        {
+          "sequence": 3,
+          "stationCode": "PNBE",
+          "stationName": "Destination",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T12:00:00+05:30"
+        }
+      ]
+    }
+  },
+  "delayed": {
+    "success": true,
+    "meta": {
+      "source": "hybrid",
+      "timestamp": "2026-12-18T07:50:00+05:30"
+    },
+    "data": {
+      "trainNumber": "12001",
+      "trainName": "Synthetic express",
+      "train": {
+        "number": "12001"
+      },
+      "startDate": "2026-12-18",
+      "lastUpdatedAt": "2026-12-18T07:49:15+05:30",
+      "isLive": true,
+      "status": "running",
+      "trackingMode": "real-time",
+      "exceptions": [],
+      "route": [
+        {
+          "sequence": 1,
+          "stationCode": "PRYJ",
+          "stationName": "Origin",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledDeparture": "2026-12-18T07:00:00+05:30"
+        },
+        {
+          "sequence": 2,
+          "stationCode": "DDU",
+          "stationName": "Interchange",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T08:00:00+05:30",
+          "scheduledDeparture": "2026-12-18T08:05:00+05:30",
+          "actualArrival": "2026-12-18T08:10:00+05:30",
+          "actualDeparture": "2026-12-18T08:15:00+05:30",
+          "delayArrival": 10,
+          "delayDeparture": 10,
+          "platform": "3",
+          "provenance": "predicted"
+        },
+        {
+          "sequence": 3,
+          "stationCode": "PNBE",
+          "stationName": "Destination",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T12:00:00+05:30"
+        }
+      ]
+    }
+  },
+  "cancelled": {
+    "success": true,
+    "meta": {
+      "source": "hybrid",
+      "timestamp": "2026-12-18T07:50:00+05:30"
+    },
+    "data": {
+      "trainNumber": "12001",
+      "trainName": "Synthetic express",
+      "train": {
+        "number": "12001"
+      },
+      "startDate": "2026-12-18",
+      "lastUpdatedAt": "2026-12-18T07:49:15+05:30",
+      "isLive": true,
+      "status": "cancelled",
+      "trackingMode": "real-time",
+      "exceptions": [
+        {
+          "type": "CANCELLED",
+          "message": "Cancelled"
+        }
+      ],
+      "route": [
+        {
+          "sequence": 1,
+          "stationCode": "PRYJ",
+          "stationName": "Origin",
+          "isHalt": true,
+          "status": "departed",
+          "scheduledDeparture": "2026-12-18T07:00:00+05:30"
+        },
+        {
+          "sequence": 2,
+          "stationCode": "DDU",
+          "stationName": "Interchange",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T08:00:00+05:30",
+          "scheduledDeparture": "2026-12-18T08:05:00+05:30",
+          "actualArrival": "2026-12-18T08:10:00+05:30",
+          "actualDeparture": "2026-12-18T08:15:00+05:30",
+          "delayArrival": 10,
+          "delayDeparture": 10,
+          "platform": "3",
+          "provenance": "predicted"
+        },
+        {
+          "sequence": 3,
+          "stationCode": "PNBE",
+          "stationName": "Destination",
+          "isHalt": true,
+          "status": "upcoming",
+          "scheduledArrival": "2026-12-18T12:00:00+05:30"
+        }
+      ]
+    }
+  },
+  "rateLimited": {
+    "success": false,
+    "error": {
+      "code": "TOO_MANY_REQUESTS",
+      "message": "Rate limit exceeded."
+    },
+    "meta": {}
+  },
+  "malformed": {
+    "success": true,
+    "meta": {},
+    "data": {
+      "route": "unknown"
+    }
+  }
+}

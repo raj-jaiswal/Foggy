@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "strict": true, "resolveJsonModule": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["scripts", "infra/bin", "infra/lib", "lambda", "packages/types"]
+}

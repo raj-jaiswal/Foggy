@@ -1,0 +1,45 @@
+{
+  "url": "https://router.project-osrm.org/route/v1/driving/85.1376,25.5941;85.101,25.5913?overview=false",
+  "status": 200,
+  "recordedAt": "2026-12-18T08:31:47.943544+00:00",
+  "body": {
+    "code": "Ok",
+    "routes": [
+      {
+        "legs": [
+          {
+            "steps": [],
+            "weight": 406.5,
+            "summary": "",
+            "duration": 406.5,
+            "distance": 7670.5
+          }
+        ],
+        "weight_name": "routability",
+        "weight": 406.5,
+        "duration": 406.5,
+        "distance": 7670.5
+      }
+    ],
+    "waypoints": [
+      {
+        "hint": "WMS8i5aRK5AfAAAAFAAAAAAAAAAvAAAAqIiwQQozU0EAAAAA63UBQh8AAAAUAAAAAAAAAC8AAADeKgEAuRgTBaWIhgHAGBMF9IiGAQAA7wUAAAAA",
+        "location": [
+          85.137593,
+          25.594021
+        ],
+        "name": "",
+        "distance": 8.779955707
+      },
+      {
+        "hint": "97J9iEHPSpBnAAAAWgAAAAAAAAARAAAAZmWQQj9Id0IAAAAAHL09QWcAAABaAAAAAAAAABEAAADeKgEA4okSBaF8hgHIiRIFBH6GAQAAbwUAAAAA",
+        "location": [
+          85.101026,
+          25.590945
+        ],
+        "name": "",
+        "distance": 39.41410788
+      }
+    ]
+  }
+}
