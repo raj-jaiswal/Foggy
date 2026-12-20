@@ -1,5 +1,7 @@
 import { requestSignal, tickBudget } from './tickBudget.ts';
 import { providerKey } from './providerKey.ts';
+import { istMonth, quotaStore } from '../storage/quotaStore.ts';
+import { railRadarBudget, recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import { createHash } from 'node:crypto';
 import { ist, time } from '../core/railTime.ts';
 import type { RailPair } from '../core/railTypes.ts';
@@ -43,24 +45,53 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
     async function request(number:string, token:string) {
       for (let attempt=0; attempt<2; attempt++) {
         if (tickBudget.getStore()?.aborted || budget <= 0) return {reason:'The connection check ran out of time or attempts.'};
-        if (state.halted || !quota.reserve(id,Date.now())) return limited;
+        if (state.halted || !quota.reserve(id,Date.now())) {
+          recordSourceFailure('railradar', 'quota_exhausted', null, false);
+          return limited;
+        }
         budget--;
+        const started = Date.now();
+        void quotaStore().increment('railradar', istMonth(started)).catch(() => undefined);
         try {
           const res = await fetch(`https://api.railradar.in/v1/trains/${encodeURIComponent(number)}/live`,{
             method:'GET',headers:{Authorization:`Bearer ${token}`},signal:requestSignal(2000),redirect:'manual',
           });
+          const elapsed = Date.now() - started;
           if (res.status === 429) state.halted = true;
           quota.observe(id,Date.now(),res.headers);
-          if (state.halted || !quota.available(id,Date.now())) return limited;
-          if (res.status >= 500 && res.status < 600) continue;
-          if (res.status !== 200) return {reason:res.status === 422 ? 'RailRadar could not provide a running service.' :
-            `RailRadar returned HTTP ${res.status}.`};
+          if (res.status === 429) {
+            recordSourceFailure('railradar', 'http_429', elapsed, true);
+            return limited;
+          }
+          if (state.halted || !quota.available(id,Date.now())) {
+            recordSourceFailure('railradar', 'quota_exhausted', elapsed, true);
+            return limited;
+          }
+          if (res.status >= 500 && res.status < 600) {
+            recordSourceFailure('railradar', `http_${res.status}`, elapsed, true);
+            continue;
+          }
+          if (res.status !== 200) {
+            recordSourceFailure('railradar', `http_${res.status}`, elapsed, true);
+            return {reason:res.status === 422 ? 'RailRadar could not provide a running service.' :
+              `RailRadar returned HTTP ${res.status}.`};
+          }
           const raw = await res.text();
-          if (raw.includes(token)) return {reason:'RailRadar returned an invalid response.'};
+          if (raw.includes(token)) {
+            recordSourceFailure('railradar', 'invalid_response', elapsed, true);
+            return {reason:'RailRadar returned an invalid response.'};
+          }
           const data = JSON.parse(raw);
-          return parseRun(data,number) ?? {reason:data?.data?.status === 'cancelled'
+          const parsed = parseRun(data,number);
+          if (parsed) {
+            recordSourceSuccess('railradar', elapsed, true);
+            return parsed;
+          }
+          recordSourceFailure('railradar', data?.data?.status === 'cancelled' ? 'cancelled' : 'bad_envelope', elapsed, true);
+          return {reason:data?.data?.status === 'cancelled'
             ? 'RailRadar reports this train as cancelled.' : 'RailRadar did not provide a valid live train report.'};
         } catch (error) {
+          recordSourceFailure('railradar', 'fetch_error', Date.now() - started, true);
           if (!(error instanceof TypeError || (error instanceof DOMException &&
               ['TimeoutError','AbortError'].includes(error.name)))) return {reason:'RailRadar returned an unreadable report.'};
         }
@@ -160,4 +191,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
   return {verifiedPair,resolvePair,checkTrain};
 }
 
-export const railRadar = createRailRadar();
+const defaultBudget = railRadarBudget();
+export const railRadar = createRailRadar(
+  new RailQuota(undefined, { limit: defaultBudget, reserveCap: Math.max(1, defaultBudget - 4) }),
+);

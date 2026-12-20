@@ -12,9 +12,9 @@ delete process.env.SITE_URL;
 test('API-only stack retains routes and private share images with native CORS', () => {
   const app = new App({ outdir: 'cdk.out/test' });
   const template = Template.fromStack(new FoggyStack(app));
-  template.resourceCountIs('AWS::ApiGatewayV2::Route', 19);
+  template.resourceCountIs('AWS::ApiGatewayV2::Route', 20);
   for (const RouteKey of ['GET /share','POST /share','POST /share/card','POST /watches/{id}/switch','POST /watches/{id}/recheck','GET /air/stations','GET /watches','GET /watches/{id}','POST /watches',
-    'DELETE /watches','GET /settings','PUT /settings','DELETE /settings']) {
+    'DELETE /watches','GET /settings','PUT /settings','DELETE /settings','GET /sources']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey });
   }
   const [table] = Object.keys(template.findResources('AWS::DynamoDB::Table'));

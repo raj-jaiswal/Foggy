@@ -9,6 +9,7 @@ import type {
   DepartureRequest,
   DeparturePreview,
   FogCurve,
+  SourcesStatus,
 } from '@foggy/types';
 
 /** Return the configured API base URL without a trailing slash, or empty string if unset. */
@@ -155,6 +156,25 @@ export async function fetchHealth(
   }
 
   return fetchApiJson<Record<string, never>>(`${base}/health`, 'HEALTH_ERROR', signal);
+}
+
+/** Fetch per-source health, latency, call counts, and persistent RailRadar quota. */
+export async function fetchSources(
+  signal?: AbortSignal,
+): Promise<ApiResult<SourcesStatus>> {
+  const base = getApiBase();
+  if (!base) {
+    return {
+      ok: false,
+      error: {
+        code: 'API_NOT_CONFIGURED',
+        message: 'NEXT_PUBLIC_API_BASE is not set.',
+        retryable: false,
+      },
+    };
+  }
+
+  return fetchApiJson<SourcesStatus>(`${base}/sources`, 'SOURCES_UNAVAILABLE', signal);
 }
 
 /** Fetch connection preview from GET /connection/preview without local math. */

@@ -1,5 +1,6 @@
 import { averagingHours, composite, massUnit } from '../core/aqi.ts';
 import { providerKey } from './providerKey.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import type { OpenAQStation } from '../../packages/types/fixtureViews.ts';
 
 const endpoint = 'https://api.openaq.org/v3';
@@ -110,18 +111,25 @@ async function latest(location: Location, key: string): Promise<OpenAQStation | 
 }
 
 async function request(lat: number, lng: number, stationId: string | undefined, key: string) {
+  const started = Date.now();
   try {
     // meta.found may be a string. Only process the locations in this bounded page.
     const locations = await get(`/locations?coordinates=${lat},${lng}&radius=25000&limit=10`, key) as Location[];
-    if (locations.length > 10) return null;
+    if (locations.length > 10) {
+      recordSourceFailure('openaq', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const valid = locations.filter(eligible);
     const selected = stationId === undefined
       ? valid.sort((a, b) => a.distance - b.distance).slice(0, 3)
       : valid.filter(l => String(l.id) === stationId).slice(0, 1);
     const results = await Promise.all(selected.map(l => latest(l, key).catch(() => null)));
     const stations = results.filter(s => s !== null);
+    if (stations.length) recordSourceSuccess('openaq', Date.now() - started);
+    else recordSourceFailure('openaq', 'no_records', Date.now() - started);
     return stations.length ? stations : null;
   } catch {
+    recordSourceFailure('openaq', 'fetch_error', Date.now() - started);
     return null;
   }
 }

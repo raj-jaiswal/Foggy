@@ -1,4 +1,5 @@
 import { openaqStations } from './openaq.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import { requestSignal } from './tickBudget.ts';
 import type { FogCurve, VisibilityPoint } from '../../packages/types/index.ts';
 import { fogBand, summarize } from '../core/fogCurve.ts';
@@ -91,16 +92,26 @@ export async function liveForecast(place: FogCurve['place'], includeAir = true) 
       latitude: String(place.lat), longitude: String(place.lng), hourly: 'visibility,wind_speed_10m', wind_speed_unit: 'kmh',
       daily: 'sunrise,sunset', timezone: 'Asia/Kolkata', forecast_days: '4',
     });
+    const started = Date.now();
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
       signal: requestSignal(8000), redirect: 'error',
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      recordSourceFailure('open-meteo', `http_${response.status}`, Date.now() - started);
+      return null;
+    }
     const raw: unknown = await response.json();
     const fetchedAt = new Date().toISOString();
     const curve = parseForecast(raw, place, fetchedAt, 'open-meteo', Date.now(), await air);
-    if (curve) cache = { key, raw, fetchedAt };
+    if (curve) {
+      recordSourceSuccess('open-meteo', Date.now() - started);
+      cache = { key, raw, fetchedAt };
+    } else {
+      recordSourceFailure('open-meteo', 'bad_envelope', Date.now() - started);
+    }
     return curve;
   } catch {
+    recordSourceFailure('open-meteo', 'fetch_error');
     return null;
   }
 }

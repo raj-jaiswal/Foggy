@@ -1,4 +1,5 @@
 import { requestSignal } from './tickBudget.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import type { RouteCoordinates } from '../../packages/types/index.ts';
 
 const ttl = 6 * 60 * 60 * 1000;
@@ -20,20 +21,35 @@ export function coordinates(input:Record<string,unknown>): RouteCoordinates | nu
 }
 
 async function request(pair:string) {
+  const started = Date.now();
   try {
     const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${pair}?overview=false`,{
       method:'GET', signal:requestSignal(8000), redirect:'error',
     });
-    if (res.status !== 200) return null;
+    if (res.status !== 200) {
+      recordSourceFailure('osrm', `http_${res.status}`, Date.now() - started);
+      return null;
+    }
     const body = await res.json();
-    if (body?.code !== 'Ok' || !Array.isArray(body.routes)) return null;
+    if (body?.code !== 'Ok' || !Array.isArray(body.routes)) {
+      recordSourceFailure('osrm', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const seconds = body.routes[0]?.duration;
-    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) {
+      recordSourceFailure('osrm', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const minutes = Math.round(seconds / 60);
-    if (!Number.isSafeInteger(minutes) || minutes <= 0) return null;
+    if (!Number.isSafeInteger(minutes) || minutes <= 0) {
+      recordSourceFailure('osrm', 'invalid_duration', Date.now() - started);
+      return null;
+    }
+    recordSourceSuccess('osrm', Date.now() - started);
     cached.set(pair,{minutes,expires:Date.now()+ttl});
     return minutes;
   } catch {
+    recordSourceFailure('osrm', 'fetch_error', Date.now() - started);
     return null;
   }
 }

@@ -121,6 +121,16 @@ export interface SourceHealth {
   mode: 'live' | 'fixtures';
 }
 
+export interface SourcesStatus {
+  sources: SourceHealth[];
+  railQuota: {
+    month: string;
+    used: number;
+    budget: number;
+    storage: 'dynamodb' | 'memory';
+  };
+}
+
 export interface ApiError {
   ok: false;
   error: { code: string; message: string; retryable: boolean; retryAfterSeconds?: number; source?: SourceName };

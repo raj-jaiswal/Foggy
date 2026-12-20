@@ -1,4 +1,5 @@
 import type { AirForecastHour } from '../../packages/types/index.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {};
@@ -35,17 +36,27 @@ export async function fetchAirForecast(lat: number, lng: number) {
     latitude: String(lat), longitude: String(lng), hourly: 'pm2_5',
     timezone: 'Asia/Kolkata', forecast_days: '2',
   });
+  const started = Date.now();
   try {
     const response = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`, {
       signal: AbortSignal.timeout(8000), redirect: 'error',
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      recordSourceFailure('open-meteo-air', `http_${response.status}`, Date.now() - started);
+      return null;
+    }
     const raw: unknown = await response.json();
     const fetchedAt = new Date().toISOString();
     const hours = parseAirForecast(raw, fetchedAt);
-    if (hours.length) cache = {key, fetchedAt, hours};
+    if (hours.length) {
+      recordSourceSuccess('open-meteo-air', Date.now() - started);
+      cache = {key, fetchedAt, hours};
+    } else {
+      recordSourceFailure('open-meteo-air', 'no_records', Date.now() - started);
+    }
     return {fetchedAt, hours};
   } catch {
+    recordSourceFailure('open-meteo-air', 'fetch_error', Date.now() - started);
     return null;
   }
 }

@@ -1,4 +1,5 @@
 import { providerKey } from './providerKey.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import type { RouteCoordinates } from '../../packages/types/index.ts';
 import { coordinates } from './osrm.ts';
 
@@ -7,24 +8,42 @@ const cached = new Map<string, { minutes: number; expires: number }>();
 const pending = new Map<string, Promise<number | null>>();
 
 async function request(pair: string, key: string): Promise<number | null> {
+  const started = Date.now();
   try {
     const url = `https://route.mappls.com/route/dm/distance_matrix/driving/${pair}?rtype=0&region=ind&access_token=${encodeURIComponent(key)}`;
     const response = await fetch(url, {
       method: 'GET', signal: AbortSignal.timeout(8000), redirect: 'error',
     });
-    if (response.status !== 200) return null;
+    if (response.status !== 200) {
+      recordSourceFailure('mappls', `http_${response.status}`, Date.now() - started);
+      return null;
+    }
     const body = await response.json();
-    if (body?.responseCode !== 200 || body.results?.code !== 'Ok') return null;
+    if (body?.responseCode !== 200 || body.results?.code !== 'Ok') {
+      recordSourceFailure('mappls', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const durations = body.results.durations;
-    if (!Array.isArray(durations) || !Array.isArray(durations[0])) return null;
+    if (!Array.isArray(durations) || !Array.isArray(durations[0])) {
+      recordSourceFailure('mappls', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const seconds = durations[0][1];
-    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) {
+      recordSourceFailure('mappls', 'bad_envelope', Date.now() - started);
+      return null;
+    }
     const minutes = Math.round(seconds / 60);
-    if (!Number.isSafeInteger(minutes) || minutes <= 0) return null;
+    if (!Number.isSafeInteger(minutes) || minutes <= 0) {
+      recordSourceFailure('mappls', 'invalid_duration', Date.now() - started);
+      return null;
+    }
+    recordSourceSuccess('mappls', Date.now() - started);
     cached.set(pair, { minutes, expires: Date.now() + ttl });
     return minutes;
   } catch {
     // Provider errors can contain the token-bearing URL.
+    recordSourceFailure('mappls', 'fetch_error', Date.now() - started);
     return null;
   }
 }

@@ -116,6 +116,11 @@ export class FoggyStack extends Stack {
       integration,
     });
     api.addRoutes({
+      path: '/sources',
+      methods: [gateway.HttpMethod.GET],
+      integration,
+    });
+    api.addRoutes({
       path: '/air/stations',
       methods: [gateway.HttpMethod.GET],
       integration,

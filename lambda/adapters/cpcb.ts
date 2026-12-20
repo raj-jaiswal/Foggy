@@ -1,5 +1,6 @@
 import { composite } from '../core/aqi.ts';
 import { providerKey } from './providerKey.ts';
+import { recordSourceFailure, recordSourceSuccess } from './sourceTelemetry.ts';
 import type { StationData } from '../../packages/types/fixtureViews.ts';
 type Reason = NonNullable<StationData['reason']>;
 import { createHash } from 'node:crypto';
@@ -100,8 +101,9 @@ async function download(key:string):Promise<CityIndex|Reason> {
   return 'page_limit';
 }
 
-function unavailable(reason:Reason) {
+function unavailable(reason:Reason, latencyMs: number | null = null, countCall = true) {
   console.warn('CPCB unavailable',{reason});
+  recordSourceFailure('cpcb', reason, latencyMs, countCall);
   return {reason,stations:[]};
 }
 
@@ -112,19 +114,22 @@ export function createCpcb() {
   return async (requestedCity='Patna') => {
     const slug=(requestedCity.trim() || 'Patna').toLowerCase();
     const key = await providerKey('DATA_GOV_IN_API_KEY');
-    if (!key) return unavailable('missing_key');
+    if (!key) return unavailable('missing_key', null, false);
     if (!cache || Date.now()>=cache.expires) {
+      const started = Date.now();
       pending ??= download(key).finally(()=>{pending=undefined;});
       const cities=await pending;
-      if (typeof cities==='string') return unavailable(cities);
+      const elapsed = Date.now() - started;
+      if (typeof cities==='string') return unavailable(cities, elapsed, true);
+      recordSourceSuccess('cpcb', elapsed, true);
       cache={expires:Date.now()+900000,cities};
     }
     const rows=cache.cities.get(slug);
-    if (!rows) return unavailable('no_records');
+    if (!rows) return unavailable('no_records', null, false);
     const groups=groupStations(rows,(row,rule)=>logDrop(row,rule,key));
     if (!groups) {
       if (cache.cities.size===1) cache=undefined;
-      return unavailable('no_usable_records');
+      return unavailable('no_usable_records', null, false);
     }
     const now=Date.now();
     const stations=groups.map(({values,...station})=>{

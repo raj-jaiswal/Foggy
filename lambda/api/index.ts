@@ -1,4 +1,6 @@
 import { providerKey } from '../adapters/providerKey.ts';
+import { snapshotSources } from '../adapters/sourceTelemetry.ts';
+import { readRailQuotaStatus } from '../storage/quotaStore.ts';
 import { runTick, type Tick } from '../engine/tick.ts';
 import { shareResponse } from './share.ts';
 import { configuredStore } from '../storage/dynamoWatchStore.ts';
@@ -58,6 +60,20 @@ export async function route(event: ApiEvent, store: WatchStore | null) {
       code:'STORE_NOT_CONFIGURED',message:'Watch storage is not configured.',retryable:false,
     }});
     return json(200,{ok:true,dataMode,storageMode:store.mode});
+  }
+  if (event.routeKey === 'GET /sources') {
+    const railQuota = await readRailQuotaStatus();
+    return json(200, {
+      ok: true,
+      dataMode,
+      sources: snapshotSources(dataMode, { callsThisMonth: railQuota.used, budget: railQuota.budget }),
+      railQuota: {
+        month: railQuota.month,
+        used: railQuota.used,
+        budget: railQuota.budget,
+        storage: railQuota.storage,
+      },
+    });
   }
   if (['POST /watches','GET /watches','GET /watches/{id}', 'DELETE /watches',
     'POST /watches/{id}/switch','POST /watches/{id}/recheck',
