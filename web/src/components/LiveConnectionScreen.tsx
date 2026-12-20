@@ -72,12 +72,33 @@ export function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
 /** Keep live verdict in this view so navigation or hydration never repeats a paid lookup. */
 export function LiveConnectionScreen() {
   const [result, setResult] = useState<ApiResult<ConnectionEvaluation> | null>(null);
+  const [lastQuery, setLastQuery] = useState<{
+    train1Id: string; train2Id: string; serviceDate: string; interchange: string;
+    walkMinutes: number; boardingBuffer: number;
+  } | null>(null);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
-  const [todayIst] = useState(() => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10));
+  const [istDates] = useState(() => {
+    const day = (offset: number) => new Date(Date.now() + 330 * 60000 + offset * 86400000).toISOString().slice(0, 10);
+    return { yesterday: day(-1), today: day(0), tomorrow: day(1) };
+  });
+  const [serviceDate, setServiceDate] = useState(istDates.today);
   const [dateError, setDateError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+
+  async function runCheck(payload: NonNullable<typeof lastQuery>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setLastQuery(payload);
+    try {
+      setResult(await evaluateConnection(payload));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
 
   async function save(verdict: LiveConnectionEvaluation) {
     if (pending.current) return;
@@ -106,27 +127,21 @@ export function LiveConnectionScreen() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key)).trim();
-    pending.current = true;
-    setBusy(true);
-    try {
-      setResult(
-        await evaluateConnection({
-          train1Id: value('train1Id'),
-          train2Id: value('train2Id'),
-          serviceDate: value('serviceDate'),
-          interchange: value('interchange').toUpperCase(),
-          walkMinutes: Number(value('walkMinutes')),
-          boardingBuffer: Number(value('boardingBuffer')),
-        }),
-      );
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
+    await runCheck({
+      train1Id: value('train1Id'),
+      train2Id: value('train2Id'),
+      serviceDate: value('serviceDate'),
+      interchange: value('interchange').toUpperCase(),
+      walkMinutes: Number(value('walkMinutes')),
+      boardingBuffer: Number(value('boardingBuffer')),
+    });
   }
+
+  const suggestedDate = result?.ok && result.source === 'unavailable' && result.reason
+    ? /arrival date \((\d{4}-\d{2}-\d{2})\) differs/.exec(result.reason)?.[1]
+    : undefined;
 
   return (
     <main className="w-full">
@@ -175,7 +190,7 @@ export function LiveConnectionScreen() {
                       name="serviceDate"
                       className={winterInputClass}
                       required
-                      defaultValue={todayIst}
+                      value={serviceDate}
                       aria-invalid={!!dateError}
                       aria-describedby={dateError ? 'transfer-date-error' : undefined}
                       onInvalid={(event) => {
@@ -184,9 +199,18 @@ export function LiveConnectionScreen() {
                         event.currentTarget.focus();
                       }}
                       onChange={(event) => {
+                        setServiceDate(event.currentTarget.value);
                         if (event.currentTarget.value) setDateError('');
                       }}
                     />
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {([['Yesterday', istDates.yesterday], ['Today', istDates.today], ['Tomorrow', istDates.tomorrow]] as const).map(([label, date]) => (
+                        <button key={label} type="button" onClick={() => { setServiceDate(date); setDateError(''); }}
+                          className={`rounded-full border px-3 py-1 type-small ${serviceDate === date ? 'border-accent bg-frost-tint font-semibold text-ink' : 'border-line text-muted'}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                     {dateError && <span id="transfer-date-error" className="type-small block text-blocked">{dateError}</span>}
                   </label>
                   <div className="grid grid-cols-2 gap-4">
@@ -200,7 +224,7 @@ export function LiveConnectionScreen() {
                     </label>
                   </div>
                   <p className="type-small text-muted">
-                    Both trains must stop at the interchange on the same IST date. Each check uses up to two RailRadar lookups.
+                    Overnight transfers leaving the next IST morning are supported automatically. Each check uses up to two RailRadar lookups (cached for 3 min).
                   </p>
                   <button type="submit" className={`${btnPrimaryClass} w-full`}>
                     {busy ? 'Checking trains…' : 'See verdict'}
@@ -230,7 +254,15 @@ export function LiveConnectionScreen() {
                 />
               )}
               {result.ok && result.source === 'unavailable' && result.reason && (
-                <p className="type-small text-muted">{result.reason}</p>
+                <div className="space-y-3">
+                  <p className="type-small text-muted">{result.reason}</p>
+                  {suggestedDate && lastQuery && (
+                    <button type="button" disabled={busy} className={btnPrimaryClass}
+                      onClick={() => { setServiceDate(suggestedDate); void runCheck({ ...lastQuery, serviceDate: suggestedDate }); }}>
+                      Check for {suggestedDate} instead
+                    </button>
+                  )}
+                </div>
               )}
               {result.ok && result.source === 'railradar' && (
                 <div className="space-y-3">

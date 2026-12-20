@@ -142,3 +142,37 @@ test('recorded DDU predictions with seconds display a whole-minute margin in bot
     marginMinutes:27,verdictLine:'27 min spare at DDU.',
   });
 });
+
+test('live POST accepts cross-midnight onward transfer and names both dates on mismatch',async t=>{
+  process.env.DATA_MODE = 'live';
+  process.env.RAILRADAR_API_KEY = randomUUID();
+  t.after(()=>{delete process.env.RAILRADAR_API_KEY;});
+  const now = Date.parse('2026-12-18T23:30:00+05:30');
+  t.mock.method(Date,'now',()=>now);
+  const mock = createRailRadar(new RailQuota(':memory:'),{halted:false});
+  t.mock.method(railRadar,'resolvePair',mock.resolvePair);
+  const lateIn = structuredClone(delayed);
+  lateIn.meta.timestamp = '2026-12-18T23:30:00+05:30';
+  lateIn.data.lastUpdatedAt = '2026-12-18T23:28:00+05:30';
+  Object.assign(lateIn.data.route[2],{
+    scheduledArrival:'2026-12-18T23:45:00+05:30',actualArrival:'2026-12-18T23:55:00+05:30',delayArrival:10,
+  });
+  const nextOut = futureOnward();
+  nextOut.meta.timestamp = '2026-12-18T23:30:00+05:30';
+  nextOut.data.startDate = '2026-12-19';
+  nextOut.data.lastUpdatedAt = '2026-12-18T23:28:00+05:30';
+  nextOut.data.route[0].scheduledDeparture = '2026-12-19T00:05:00+05:30';
+  Object.assign(nextOut.data.route[2],{
+    scheduledArrival:'2026-12-19T00:25:00+05:30',actualArrival:'2026-12-19T00:25:00+05:30',
+    scheduledDeparture:'2026-12-19T00:30:00+05:30',actualDeparture:'2026-12-19T00:32:00+05:30',delayDeparture:2,
+  });
+  nextOut.data.route[3].scheduledArrival = '2026-12-19T05:00:00+05:30';
+  t.mock.method(globalThis,'fetch',async (url:string)=>Response.json(url.endsWith('/90002/live') ? lateIn : nextOut));
+  const overnight = JSON.parse((await post(input)).body);
+  assert.equal(overnight.source,'railradar');
+  assert.equal(overnight.marginMinutes,25);
+  assert.equal(overnight.leg2.expectedDeparture,'2026-12-19T00:32:00+05:30');
+  const wrongDate = JSON.parse((await post({...input,serviceDate:'2026-12-19'})).body);
+  assert.equal(wrongDate.source,'unavailable');
+  assert.equal(wrongDate.reason,'The arrival date (2026-12-18) differs from the transfer date (2026-12-19).');
+});

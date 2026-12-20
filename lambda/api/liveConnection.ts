@@ -38,7 +38,7 @@ export async function liveConnection(body:string | undefined, refresh = false): 
   }
   const lookup = await railRadar.resolvePair({
     incoming:{id:train1Id}, onward:{id:train2Id}, transferDate:serviceDate, interchange,
-    nextDay:false, walkMinutes, boardingBufferMinutes:boardingBuffer,
+    nextDay:false, allowNextDay:true, walkMinutes, boardingBufferMinutes:boardingBuffer,
   },refresh);
   if ('unconfirmed' in lookup) {
     return unknown(`Train ${lookup.unconfirmed} could not be confirmed at ${interchange} for ${serviceDate}.`,lookup.reason);

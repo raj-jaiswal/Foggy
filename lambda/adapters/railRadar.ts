@@ -88,7 +88,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
 
   // One lookup context shares the two-attempt budget across both trains.
   async function resolvePair(journey: Omit<RailJourney,'origin'|'destination'> & {
-    origin?:string; destination?:string;
+    origin?:string; destination?:string; allowNextDay?:boolean;
   }, refresh = false): Promise<{pair:RailPair} | {unconfirmed:string;reason:string}> {
     const first = journey.incoming.id;
     const second = journey.onward.id;
@@ -96,7 +96,7 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
     const fail = (reason:string) => ({unconfirmed,reason});
     try {
       const load = await context(refresh);
-      const {interchange,transferDate,nextDay,walkMinutes,boardingBufferMinutes,visibilityMeters} = journey;
+      const {interchange,transferDate,nextDay,allowNextDay,walkMinutes,boardingBufferMinutes,visibilityMeters} = journey;
       const midnight = time(`${transferDate}T00:00+05:30`);
       const codes = [journey.origin,interchange,journey.destination].filter(s=>s !== undefined);
       if (!load) return fail(state.halted ? limited.reason : 'RailRadar is not configured.');
@@ -113,7 +113,10 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
       const explain = (message:string) => { reason = message; };
       const incoming = mapLeg(a,origin,interchange,true,Date.now(),explain);
       if (!incoming) return fail(reason);
-      if (incoming.scheduledArrival.slice(0,10) !== transferDate) return fail('The arrival date differs from the transfer date.');
+      const arrivalDate = incoming.scheduledArrival.slice(0,10);
+      if (arrivalDate !== transferDate) {
+        return fail(`The arrival date (${arrivalDate}) differs from the transfer date (${transferDate}).`);
+      }
       unconfirmed = second;
       const b = await load(second);
       if ('reason' in b || state.halted) return fail('reason' in b ? b.reason : limited.reason);
@@ -122,12 +125,22 @@ export function createRailRadar(quota = new RailQuota(), state = status) {
       const destination = journey.destination ?? b.stops[b.stops.length-1].stationCode;
       const onward = mapLeg(b,interchange,destination,false,now,explain);
       if (!onward) return fail(reason);
-      if (onward.serviceDate !== ist(midnight + (nextDay ? 86400000 : 0)).slice(0,10)) return fail('The onward service date does not match the transfer.');
+      const sameDayDate = ist(midnight).slice(0,10);
+      const nextDayDate = ist(midnight + 86400000).slice(0,10);
+      const expectedOnwardDate = nextDay ? nextDayDate : sameDayDate;
+      let resolvedNextDay = nextDay;
+      if (onward.serviceDate !== expectedOnwardDate) {
+        if (allowNextDay && !nextDay && onward.serviceDate === nextDayDate) {
+          resolvedNextDay = true;
+        } else {
+          return fail(`The onward service date (${onward.serviceDate}) does not match the transfer date (${transferDate}).`);
+        }
+      }
       const rejected = checkTimetable(origin,incoming.scheduledArrival,onward);
       if (rejected) return fail(origin === onward.to
         ? 'The onward train returns to the incoming origin.'
         : 'The timetable must allow a transfer after arrival and within 24 hours.');
-      return {pair:{asOf:ist(now),origin,interchange,destination,transferDate,nextDay,incoming,onward,
+      return {pair:{asOf:ist(now),origin,interchange,destination,transferDate,nextDay:resolvedNextDay,incoming,onward,
         walkMinutes,boardingBufferMinutes,visibilityMeters,backups:[]}};
     } catch { return fail('The rail lookup could not be completed.'); }
   }
