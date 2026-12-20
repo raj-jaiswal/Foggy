@@ -17,7 +17,7 @@ Today brings the three watches together with a visibility forecast and links to 
 
 ![Share page](docs/screenshots/03-share.png)
 
-*The public share page for a saved verdict, valid for seven days.*
+*The share card a saved verdict produces, valid for seven days.*
 
 ![Live connection verdict](docs/screenshots/04-live-connection.png)
 *The live verdict screen replaying recorded RailRadar reports for trains 12301 and 12313 at DDU.*
