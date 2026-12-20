@@ -1,4 +1,4 @@
-import { averagingHours, composite } from '../core/aqi.ts';
+import { averagingHours, composite, massUnit } from '../core/aqi.ts';
 import { providerKey } from './providerKey.ts';
 import type { OpenAQStation } from '../../packages/types/fixtureViews.ts';
 
@@ -37,13 +37,6 @@ type Hour = {
   coverage?:{percentCoverage?:number};
 };
 
-function massUnit(unit:string) {
-  const normalized=unit.trim().replace(/[μµ]/g,'u').replace('³','3');
-  if (normalized==='ug/m3') return 'µg/m³';
-  if (normalized==='mg/m3') return 'mg/m³';
-  return null;
-}
-
 // OpenAQ /hours reports one interval per record. A latest observation alone is never an average.
 async function average(sample:Sample,key:string) {
   const {sensor,name,time}=sample;
@@ -57,25 +50,26 @@ async function average(sample:Sample,key:string) {
   const values=new Map<number,number>();
   const unit=name==='CO' ? 'mg/m³' : 'µg/m³';
   for (const row of rows) {
-    const start=Date.parse(row.period.datetimeFrom.utc);
-    const stop=Date.parse(row.period.datetimeTo.utc);
-    if (stop>end || stop<=end-hours*hour) continue;
-    const reported=massUnit(row.parameter.units);
-    if (!reported || row.parameter.name!==sensor.parameter.name || stop-start!==hour ||
-        !Number.isFinite(row.value) || row.value<0 || values.has(stop) ||
-        (row.coverage?.percentCoverage ?? 100)<100) return null;
+    const start=Date.parse(row?.period?.datetimeFrom?.utc);
+    const stop=Date.parse(row?.period?.datetimeTo?.utc);
+    if (stop-start!==hour || stop>end || stop<=end-hours*hour || values.has(stop)) continue;
+    const reported=massUnit(row.parameter?.units);
+    if (!reported || row.parameter.name!==sensor.parameter.name ||
+        !Number.isFinite(row.value) || row.value<0 || (row.coverage?.percentCoverage ?? 100)<100) continue;
     values.set(stop,row.value*(reported===unit ? 1 : name==='CO' ? 0.001 : 1000));
   }
-  if (values.size!==hours) return null;
   const last=Math.max(...values.keys());
-  if (Date.now()-last>3*hour) return null;
+  // Keep the last completed hour separate from the station's latest observation.
+  if (!values.size) return null;
   let sum=0;
+  let used=0;
   for (let i=0;i<hours;i++) {
     const value=values.get(last-i*hour);
-    if (value===undefined) return null;
+    if (value===undefined) continue;
     sum+=value;
+    used++;
   }
-  return {name,value:sum/hours,unit,hours,time:new Date(last).toISOString()};
+  return {name,value:sum/used,unit,hours:used,requiredHours:hours,time:new Date(last).toISOString()};
 }
 
 function eligible(location: Location) {
@@ -111,7 +105,7 @@ async function latest(location: Location, key: string): Promise<OpenAQStation | 
   const times=index.pollutants.filter(p=>p.subIndex!==null).map(p=>Date.parse(p.time));
   const pm=samples.get('PM2.5');
   return { id:String(id),name,distanceMeters:distance,provider:provider.name,owner:owner.name,
-    updatedAt:ordered[0].time,aqiAt:times.length ? new Date(Math.min(...times)).toISOString() : null,
+    updatedAt:ordered[0].time,aqiAt:times.length ? new Date(Math.max(...times)).toISOString() : null,
     ...(pm && {pm25:{value:pm.value,unit:pm.unit,time:pm.time}}),...index };
 }
 

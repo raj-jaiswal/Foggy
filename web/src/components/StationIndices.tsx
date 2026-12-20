@@ -1,3 +1,4 @@
+import { formatIstDateTime } from '@/lib/forecastText';
 import type { StationSnapshot } from '@foggy/types';
 
 type Props = { station: Pick<StationSnapshot, 'pollutants'>; synthetic?: boolean };
@@ -35,7 +36,8 @@ export function StationTable({ station, synthetic }: Props) {
                   <>
                     {Number(p.value.toFixed(3))} {p.unit}
                     <div className="text-muted">
-                      {p.hours ? `${p.hours}h mean` : p.unit ? 'Latest' : `Reported mean, range ${p.min}–${p.max}`}
+                      {p.hours ? `Mean: ${p.hours} of ${p.requiredHours} hours` : p.unit ? 'Latest' : `Reported mean, range ${p.min}–${p.max}`}
+                      {p.hours && p.time ? <div>Last hour ended {formatIstDateTime(p.time)}</div> : null}
                     </div>
                   </>
                 )}

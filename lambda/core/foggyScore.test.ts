@@ -22,6 +22,21 @@ test('ozone dominates PM2.5 and changes the clear-weather score from 100 to 82',
   assert.equal(foggyScore(5000,result.aqi,null).score,82);
 });
 
+test('coverage minima and equivalent microgram units are enforced before interpolation',()=>{
+  const score=(hours:number,unit:string,name='PM2.5')=>composite([{name,value:30,hours,unit}]).aqi;
+  for (const unit of [' \u00b5g/m\u00b3 ', '\u03bcg/m\u00b3', 'ug/m3']) {
+    assert.equal(score(15,unit),null);
+    assert.equal(score(16,unit),50);
+    assert.equal(score(23,unit),50);
+    assert.equal(score(5,unit,'O3'),null);
+    assert.equal(score(6,unit,'O3'),30);
+  }
+  assert.equal(score(24,'ppb'),null);
+  assert.equal(score(24,''),null);
+  assert.equal(score(5,'mg/m3','CO'),null);
+  assert.equal(score(6,'mg/m3','CO'),377);
+});
+
 test('both endpoints of each display band', () => {
   assert.deepEqual([0,14,15,39,40,64,65,84,85,100].map(scoreBand), [
     'Shut in','Shut in','Heavy','Heavy','Fogged','Fogged','Hazy','Hazy','Clear run','Clear run',

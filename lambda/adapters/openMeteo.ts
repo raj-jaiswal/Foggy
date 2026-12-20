@@ -69,8 +69,8 @@ async function nearestAir(place: FogCurve['place']): Promise<StationAir | null> 
   // OpenAQ returns nearby stations in distance order. The data.gov.in rows lack verified units.
   const stations = await openaqStations(place.lat,place.lng).catch(() => null);
   for (const station of stations ?? []) {
-    if (!station.aqiAt || station.aqi === null) continue;
-    const age = Date.now() - Date.parse(station.aqiAt);
+    if (station.aqi === null) continue;
+    const age = Date.now() - Date.parse(station.updatedAt);
     if (age >= 0 && age <= 3 * 3600000) return {name:station.name,aqi:station.aqi};
   }
   return null;

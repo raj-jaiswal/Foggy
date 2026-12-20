@@ -4,6 +4,8 @@ export interface StationPollutant {
   min?: number;
   max?: number;
   hours?: number;
+  requiredHours?: number;
+  time?: string;
   unit?: string;
   subIndex?: number | null;
   band?: string | null;

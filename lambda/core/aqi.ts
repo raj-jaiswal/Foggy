@@ -15,6 +15,13 @@ export function averagingHours(name:string) {
   return name === 'CO' || name === 'O3' ? 8 : 24;
 }
 
+export function massUnit(unit?:string) {
+  const normalized=typeof unit==='string' ? unit.trim().replace(/[\u03bc\u00b5]/g,'u').replace('\u00b3','3') : '';
+  if (normalized==='ug/m3') return 'µg/m³';
+  if (normalized==='mg/m3') return 'mg/m³';
+  return null;
+}
+
 // Concentrations are in micrograms/m3 except CO in mg/m3. Shared endpoints belong to the lower band.
 export function subIndex(name:string, value:number) {
   if (!Object.hasOwn(limits,name) || !Number.isFinite(value) || value < 0) return null;
@@ -32,7 +39,10 @@ export function aqiBand(index:number | null) {
 export function composite<T extends {name:string; value:number; hours?:number; unit?:string}>(rows:T[]) {
   const pollutants = rows.map(row => {
     const unit = row.name === 'CO' ? 'mg/m³' : 'µg/m³';
-    const index = row.hours === averagingHours(row.name) && row.unit === unit ? subIndex(row.name,row.value) : null;
+    const requiredHours = averagingHours(row.name);
+    const hours = row.hours ?? 0;
+    const covered = Number.isInteger(hours) && hours >= (requiredHours === 8 ? 6 : 16) && hours <= requiredHours;
+    const index = covered && massUnit(row.unit) === unit ? subIndex(row.name,row.value) : null;
     return {...row,subIndex:index,band:aqiBand(index)};
   });
   let aqi:number|null = null;

@@ -208,12 +208,14 @@ function hours(name:string,unit:string,count:number,value:number) {
     period:{datetimeFrom:{utc:utc(i+1)},datetimeTo:{utc:utc(i)}}}));
 }
 
-test('24h particles and 8h CO are averaged in mass units; gaps and ppb stay unscored',async t=>{
+test('20 of 24 particle hours and 6 of 8 CO hours score; thin and ppb readings stay unscored',async t=>{
   t.mock.method(Date,'now',()=>clock);
   const sensors=['pm25','co','pm10','o3'].map((name,id)=>({id:id+1,parameter:{name,units:id===3?'ppb':'ug/m3'}}));
   const pm=hours('pm25','ug/m3',24,29);
-  pm[0].value=53;
-  const history=[pm,hours('co','ug/m3',8,10000),hours('pm10','ug/m3',23,350)];
+  pm[0].value=49;
+  const sparse=pm.filter((_,i)=>![2,7,13,19].includes(i));
+  const history=[[...sparse,pm[0],{...pm[2],coverage:{percentCoverage:75}}],
+    hours('co','ug/m3',7,10000).slice(1),hours('pm10','ug/m3',15,350)];
   t.mock.method(globalThis,'fetch',async(url:string)=>{
     if(url.endsWith('/latest')) return Response.json({results:sensors.map(s=>({...latest.results[1],sensorsId:s.id}))});
     if(url.includes('/hours?')) return Response.json({results:history[Number(url.split('/')[5])-1]});
@@ -222,9 +224,26 @@ test('24h particles and 8h CO are averaged in mass units; gaps and ppb stay unsc
   const station=(await openaqStations(25.72,85.1))?.[0];
   assert.equal(station?.aqi,200);
   assert.equal(station.dominant,'CO');
+  assert.equal(station.aqiAt,new Date(clock).toISOString());
   assert.equal(station.band,'Moderate');
   assert.deepEqual(station.pollutants.map(p=>p.subIndex),[50,200,null,null]);
-  assert.deepEqual(station.pollutants.slice(0,2).map(p=>[p.value,p.hours]),[[30,24],[10,8]]);
+  assert.deepEqual(station.pollutants.slice(0,2).map(p=>[p.value,p.hours,p.requiredHours]),[[30,20,24],[10,6,8]]);
+});
+
+test('a fresh station observation keeps its older qualifying average in the fog score',async t=>{
+  t.mock.method(Date,'now',()=>clock+2.5*3600000);
+  const pm=hours('pm25','ug/m3',24,60);
+  const rows=[{...pm[0],coverage:{percentCoverage:50}},...pm.slice(1,21)];
+  t.mock.method(globalThis,'fetch',async(url:string)=>{
+    if(url.endsWith('/latest')) return Response.json(latest);
+    if(url.includes('/hours?')) return Response.json({results:rows});
+    if(url.includes('api.open-meteo.com')) return Response.json({timezone:'Asia/Kolkata',utc_offset_seconds:19800,
+      hourly_units:{visibility:'m'},hourly:{time:['2026-12-19T02:00'],visibility:[6000]}});
+    return Response.json(locations);
+  });
+  const station=(await openaqStations(25.75,85.1))?.[0];
+  assert.deepEqual([station?.aqi,station?.pollutants[0].hours],[100,20]);
+  assert.equal((await liveForecast({lat:25.75,lng:85.1,label:'Test'}))?.score,95);
 });
 
 test('live fog score uses the closest fresh composite, skipping stale reports and falling back to null',async t=>{
