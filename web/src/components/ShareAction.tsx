@@ -19,7 +19,7 @@ interface Props {
 
 export function ShareAction({watchId,setup,wake,saveLive}:Props) {
   const [url,setUrl]=useState('');
-  const [imageOnly,setImageOnly]=useState(false);
+  const [pngUrl,setPngUrl]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const pending=useRef(false);
@@ -57,8 +57,11 @@ export function ShareAction({watchId,setup,wake,saveLive}:Props) {
         method:'POST',body:JSON.stringify({token:response.token,pngBase64}),
       });
       if (!upload.response.ok) return setNotice(upload.response.error.message);
-      setImageOnly(!response.pageUrl);
-      setUrl(response.pageUrl ?? upload.response.imageUrl);
+      const fallbackPage = typeof window !== 'undefined'
+        ? `${window.location.origin}/s/?t=${encodeURIComponent(response.token)}`
+        : '';
+      setUrl(response.pageUrl ?? (fallbackPage || upload.response.imageUrl));
+      setPngUrl(upload.response.imageUrl);
     } catch {
       setNotice('Could not prepare the share card. Please try again.');
     } finally {
@@ -82,9 +85,17 @@ export function ShareAction({watchId,setup,wake,saveLive}:Props) {
       </button>
       {url && (
         <FrostCard className="space-y-3">
-          <h2 className="type-h3">{imageOnly ? 'Temporary image link' : 'Public link · 7 days'}</h2>
+          <h2 className="type-h3">Public share page · 7 days</h2>
           <a href={url} className="type-small block break-all text-accent underline">{url}</a>
-          <button className={btnSecondaryClass} type="button" onClick={copy}>Copy link</button>
+          <div className="flex flex-wrap gap-2">
+            <button className={btnSecondaryClass} type="button" onClick={copy}>Copy link</button>
+            <a href={url} className={btnSecondaryClass}>Open share page</a>
+            {pngUrl && pngUrl !== url && (
+              <a href={pngUrl} target="_blank" rel="noreferrer" className={btnSecondaryClass}>
+                Download PNG card
+              </a>
+            )}
+          </div>
         </FrostCard>
       )}
       <p className="type-small text-muted" role="status">{notice}</p>

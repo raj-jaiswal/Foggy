@@ -2,6 +2,7 @@
 
 import type { SharedCard } from '@foggy/types';
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/Skeleton';
 import { FrostCard } from '@/components/winter/FrostCard';
@@ -50,6 +51,9 @@ function PublicCard({token}:{token:string}) {
           <div><dt className="type-data-small uppercase text-muted">Date</dt><dd className="type-h3">{date}</dd></div>
         </dl>
         <p className="type-small border-t border-line pt-5 text-muted">{s.attribution}</p>
+        <div className="pt-4">
+          <Link href="/" className="type-small font-semibold text-accent underline">Open Foggy</Link>
+        </div>
       </FrostCard>
     </>
   );
