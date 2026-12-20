@@ -40,7 +40,7 @@ function decode(item: Item, partition: string) {
         plan.visibilityAtDeparture?.source === 'open-meteo');
     if (watch.inputs.kind !== 'departure' || !valid ||
         watch.plan.routeSource !== (watch.inputs.routeSource ?? 'fixture') ||
-        !['manual','osrm','fixture'].includes(watch.plan.routeSource) ||
+        !['manual','osrm','mappls','fixture'].includes(watch.plan.routeSource) ||
         !Number.isFinite(Date.parse(watch.plan.leaveBy)) || !Number.isFinite(Date.parse(watch.plan.wakeBy))) {
       throw Error('Invalid departure record');
     }

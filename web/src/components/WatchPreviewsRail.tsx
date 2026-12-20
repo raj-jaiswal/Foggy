@@ -119,7 +119,7 @@ export function WatchPreviewsRail({
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-4">
-        <SnowHoverCard href="/departure/">
+        <SnowHoverCard href={`/departure/?${placeQuery(place)}`}>
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="shrink-0 rounded-xl border border-ember/30 bg-ember-tint p-2">

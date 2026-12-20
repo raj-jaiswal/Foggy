@@ -3,9 +3,9 @@
 import { Icon } from '@/components/Icon';
 import type { SettingsResponse, DepartureWatch, StorageMode, WakePlan } from '@foggy/types';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { DepartureSavePanel } from '@/components/DepartureSavePanel';
-import { emptyCoords, RouteFields, type RouteForm, routeRequest } from '@/components/RouteFields';
+import { driving, emptyCoords, RouteFields, type RouteForm, routeRequest } from '@/components/RouteFields';
 import { StateBlock } from '@/components/StateBlock';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelMug } from '@/components/winter/PixelDoodles';
@@ -18,6 +18,7 @@ import {
 import { pageContainerClass, WinterHeroShell } from '@/components/winter/WinterHeroShell';
 import { fetchDeparturePreview, getApiBase } from '@/lib/api';
 import { parsePlace, type Place } from '@/lib/place';
+import { initialRoute, manualFallback, watchRoute } from '@/lib/departureForm';
 import { DEPARTURE_WATCH_DEFAULTS } from '@/lib/demoInputs';
 import { fetchWatchJson, createWatch, describeWatchError } from '@/lib/watchApi';
 
@@ -43,15 +44,6 @@ export function DepartureSetupScreen() {
   const [defaultPrep, setDefaultPrep] = useState(DEPARTURE_WATCH_DEFAULTS.prepMinutes ?? 45);
   const [destination, setDestination] = useState<Place | null>();
   const prepInput = prepOverride ?? String(defaultPrep);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(({ response }) => {
-      if (controller.signal.aborted) return;
-      if (response.ok) setDefaultPrep(response.settings.defaultPrepMinutes);
-      setDestination(response.ok && response.dataMode === 'live' ? parsePlace(window.location.search) : null);
-    });
-    return () => controller.abort();
-  }, []);
   const [routing, setRouting] = useState(false);
   const [routeForm, setRouteForm] = useState<RouteForm>({ routeSource: 'manual', routeMinutes: '26', coords: emptyCoords });
   const [estimate, setEstimate] = useState<number>();
@@ -63,42 +55,61 @@ export function DepartureSetupScreen() {
   } | null>(null);
   const [saveError, setSaveError] = useState<{ message: string; unconfirmed: boolean } | null>(null);
   const saveInFlight = useRef(false);
-
   const apiBase = getApiBase();
 
-  const clearOutcome = () => {
+  const clearOutcome = useCallback(() => {
     setValidationError(null);
     setSavedOutcome(null);
     setSaveError(null);
-  };
+  }, []);
 
-  const checkRoute = async () => {
-    const route = routeRequest(routeForm);
+  const checkRoute = useCallback(async (form: RouteForm, signal?: AbortSignal) => {
+    const route = routeRequest(form);
     clearOutcome();
     setEstimate(undefined);
-    if (route?.routeSource !== 'osrm') {
+    if (!route || !('originLat' in route)) {
       setValidationError('Enter both valid coordinate pairs.');
       return;
     }
     setRouting(true);
     const result = await fetchDeparturePreview({
-      ...route,
-      deadline: DEPARTURE_WATCH_DEFAULTS.deadline,
-      bufferMinutes: 0,
-      prepMinutes: 0,
-    });
+      ...route, deadline: DEPARTURE_WATCH_DEFAULTS.deadline, bufferMinutes: 0, prepMinutes: 0,
+    }, signal);
+    if (signal?.aborted) return;
     setRouting(false);
-    if (result.ok) setEstimate(result.routeMinutes);
-    else setValidationError(result.error.message);
-  };
+    if (result.ok) {
+      setEstimate(result.routeMinutes);
+      return result.routeMinutes;
+    }
+    if (route.routeSource === 'mappls' && result.error.code === 'ROUTE_UNAVAILABLE') setRouteForm(manualFallback);
+    setValidationError(result.error.message);
+  }, [clearOutcome]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const initial = initialRoute(window.location.search);
+    setRouteForm(initial);
+    if (initial.routeSource === 'mappls' && routeRequest(initial)) void checkRoute(initial, controller.signal);
+    fetchWatchJson<SettingsResponse>('/settings', { method: 'GET', signal: controller.signal }).then(({ response }) => {
+      if (controller.signal.aborted) return;
+      if (response.ok) setDefaultPrep(response.settings.defaultPrepMinutes);
+      setDestination(response.ok && response.dataMode === 'live' ? parsePlace(window.location.search) : null);
+    });
+    return () => controller.abort();
+  }, [checkRoute]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saveInFlight.current || saving) return;
-
-    const route = routeRequest(routeForm);
-    if (!route || route.routeSource === 'fixture') {
-      setValidationError(routeForm.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.');
+    if (saveInFlight.current || saving || routing) return;
+    let minutes = estimate;
+    if (routeForm.routeSource === 'mappls' && minutes === undefined) {
+      minutes = await checkRoute(routeForm);
+      if (minutes === undefined) return;
+    }
+    if (saveInFlight.current) return;
+    const route = watchRoute(routeForm, minutes, destination);
+    if (!route) {
+      setValidationError(driving(routeForm.routeSource) && !routeRequest(routeForm) ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.');
       return;
     }
     const parkAndWalkMinutes = parseWholeMinute(walkInput);
@@ -119,17 +130,13 @@ export function DepartureSetupScreen() {
 
     saveInFlight.current = true;
     setSaving(true);
-    setValidationError(null);
-    setSavedOutcome(null);
-    setSaveError(null);
+    clearOutcome();
 
     let outcome: Awaited<ReturnType<typeof createWatch>>;
     try {
       outcome = await createWatch({
         kind: 'departure',
-        ...(route.routeSource === 'osrm' ? route : { routeSource: 'manual' as const, routeMinutes: route.routeMinutes }),
-        ...(route.routeSource === 'manual' && destination ? { destLat: destination.lat, destLng: destination.lng } : {}),
-        routeId: route.routeSource,
+        ...route,
         deadline: DEPARTURE_WATCH_DEFAULTS.deadline,
         mode,
         parkAndWalkMinutes,
@@ -154,6 +161,7 @@ export function DepartureSetupScreen() {
 
     if (outcome.response.error.code === 'ROUTE_UNAVAILABLE') {
       setEstimate(undefined);
+      if (route.routeSource === 'mappls') setRouteForm(manualFallback);
       setValidationError(outcome.response.error.message);
       return;
     }
@@ -199,7 +207,7 @@ export function DepartureSetupScreen() {
                 <p className="type-label text-accent">Arrival target · next 09:00 IST</p>
                 <p className="type-small text-muted">
                   {destination
-                    ? `Manual travel time uses the forecast for ${destination.label}. For a different destination, select OSRM and enter both locations.`
+                    ? `Manual travel time uses the forecast for ${destination.label}. For a different destination, select Mappls or OSRM and enter both locations.`
                     : 'The worked example uses the next 09:00 IST deadline only. You can edit the 26-minute travel time.'}
                 </p>
               </div>
@@ -215,10 +223,10 @@ export function DepartureSetupScreen() {
                       clearOutcome();
                     }}
                   />
-                  {routeForm.routeSource === 'osrm' && (
+                  {driving(routeForm.routeSource) && (
                     <div className="space-y-2">
-                      <button type="button" onClick={checkRoute} className={btnSecondaryClass}>
-                        {routing ? 'Checking driving time…' : 'Get OSRM driving estimate'}
+                      <button type="button" onClick={() => checkRoute(routeForm)} className={btnSecondaryClass}>
+                        {routing ? 'Checking driving time…' : `Get ${routeForm.routeSource === 'mappls' ? 'Mappls' : 'OSRM'} driving estimate`}
                       </button>
                       <p className="type-small text-muted">Saving includes these coordinates in your device&apos;s watch.</p>
                     </div>

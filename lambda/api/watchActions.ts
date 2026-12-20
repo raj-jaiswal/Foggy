@@ -13,7 +13,7 @@ export async function departurePlan(inputs:DepartureWatchInput, ms:number, mode:
   if (inputs.routeSource) {
     if (inputs.routeId !== inputs.routeSource) return null;
     const pair = inputs.routeSource === 'osrm' ? coordinates(inputs) : null;
-    const minutes = inputs.routeSource === 'manual' ? inputs.routeMinutes : pair && await osrmMinutes(pair);
+    const minutes = inputs.routeSource === 'osrm' ? pair && await osrmMinutes(pair) : inputs.routeMinutes;
     if (!minutes || !Number.isSafeInteger(minutes) || minutes <= 0) return null;
     routeSeconds = minutes * 60;
   }

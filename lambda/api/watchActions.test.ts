@@ -34,6 +34,30 @@ function client(store:WatchStore) {
   };
 }
 
+const mappls = {...departure,routeId:'mappls',routeSource:'mappls',routeMinutes:10,
+  originLat:25.59,originLng:85.13,destLat:25.62,destLng:85.18};
+
+test('Mappls minutes persist through save, reopen and recheck without a routing request',async t=>{
+  t.mock.method(Date,'now',()=>now);
+  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected network request');});
+  for(const store of [new MemoryWatchStore(),mockTable()]){
+    const api=client(store);
+    const {watch}=await api.create(mappls);
+    assert.equal(watch.plan.routeSource,'mappls');
+    assert.equal((await api.read(watch.id)).watch.inputs.routeMinutes,10);
+    assert.equal((await api.check(watch.id)).watch.plan.estimateMinutes,10);
+  }
+  assert.equal(network.mock.callCount(),0);
+});
+
+test('Mappls requires matching source, valid endpoints and 1 to 1440 whole minutes',async ()=>{
+  const api=client(new MemoryWatchStore());
+  for(const bad of [{routeId:'manual'},{originLat:91},{destLng:181},{originLng:undefined},{destLat:'25'},
+    ...[undefined,0,1.5,1441].map(routeMinutes=>({routeMinutes}))]){
+    assert.equal((await api.create({...mappls,...bad,requestId:randomUUID()},400)).error.code,'BAD_INPUT');
+  }
+});
+
 function mockTable() {
   const rows = new Map<string,Record<string,AttributeValue>>();
   return new DynamoWatchStore('Local',async cmd=>{

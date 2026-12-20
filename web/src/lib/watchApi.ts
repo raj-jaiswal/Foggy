@@ -7,8 +7,8 @@ import type {
   WatchListResponse,
   WatchResponse,
 } from '@foggy/types';
-import { getApiBase } from '@/lib/api';
-import { getOrCreateDeviceToken, isAllowedTokenOrigin } from '@/lib/device';
+import { getApiBase } from './api';
+import { getOrCreateDeviceToken, isAllowedTokenOrigin } from './device';
 
 export interface WatchCallOutcome<T> {
   status: number;

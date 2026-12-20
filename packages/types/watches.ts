@@ -13,6 +13,7 @@ export type DepartureWatchInput = {
   bufferMinutes?: number;
   prepMinutes?: number;
 } & ({routeSource?: undefined} | {routeSource:'manual'; routeMinutes:number; destLat?:number; destLng?:number} |
+  ({routeSource:'mappls'; routeMinutes:number} & RouteCoordinates) |
   ({routeSource:'osrm'} & RouteCoordinates));
 
 export interface FixtureWakePlan extends Omit<DeparturePreview,'arithmetic'> {

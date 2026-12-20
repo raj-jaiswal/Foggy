@@ -1,6 +1,6 @@
 import type { DepartureRequest } from '@foggy/types';
-import { emptyCoords, type RouteForm, routeRequest } from '@/components/RouteFields';
-import { DEPARTURE_SAMPLE_INPUT } from '@/lib/demoInputs';
+import { driving, validPair, emptyCoords, type RouteForm, routeRequest } from '../components/RouteFields';
+import { DEPARTURE_SAMPLE_INPUT } from './demoInputs';
 
 export interface DepartureFormState extends RouteForm {
   deadlineDate: string;
@@ -22,6 +22,37 @@ export const INITIAL_DEPARTURE_FORM: DepartureFormState = {
   fogExtraMinutes: '0',
   routeSource: 'manual',
 };
+
+export function manualFallback<T extends RouteForm>(form: T): T {
+  return { ...form, routeSource: 'manual', routeMinutes: '' };
+}
+
+export function initialRoute(search: string): RouteForm {
+  const p = new URLSearchParams(search);
+  const coords = {
+    originLat: p.get('originLat') ?? '',
+    originLng: p.get('originLng') ?? '',
+    destLat: p.get('destLat') ?? p.get('lat') ?? '',
+    destLng: p.get('destLng') ?? p.get('lng') ?? '',
+  };
+  const { routeMinutes } = INITIAL_DEPARTURE_FORM;
+  const destination = validPair(coords.destLat, coords.destLng);
+  return { coords, routeMinutes, routeSource: destination ? 'mappls' : 'manual' };
+}
+
+export function watchRoute(form: RouteForm, estimate?: number, destination?: { lat: number; lng: number } | null) {
+  const route = routeRequest(form);
+  if (!route || route.routeSource === 'fixture') return null;
+  if ('originLat' in route) {
+    if (route.routeSource === 'osrm') return { ...route, routeId: 'osrm', routeSource: 'osrm' as const };
+    if (!estimate || !Number.isSafeInteger(estimate) || estimate < 1 || estimate > 1440) return null;
+    return { ...route, routeId: 'mappls', routeSource: 'mappls' as const, routeMinutes: estimate };
+  }
+  return {
+    routeSource: 'manual' as const, routeId: 'manual', routeMinutes: route.routeMinutes,
+    ...(destination && { destLat: destination.lat, destLng: destination.lng }),
+  };
+}
 
 export const SAMPLE_DEPARTURE_FORM: DepartureFormState = {
   coords: emptyCoords,
@@ -47,7 +78,7 @@ export function validateDepartureForm(
   if (!route) {
     return {
       ok: false,
-      error: form.routeSource === 'osrm' ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.',
+      error: driving(form.routeSource) ? 'Enter both valid coordinate pairs.' : 'Enter a whole route time from 1 to 1440 minutes.',
     };
   }
   const parkAndWalkMinutes = parseWholeMinute(form.parkAndWalkMinutes);

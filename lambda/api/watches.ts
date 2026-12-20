@@ -108,20 +108,24 @@ export async function watchResponse(event: ApiEvent, store: WatchStore | null, m
       let watch: SavedWatch;
       if ('kind' in inputs) {
         const allowed = ['kind','routeId','deadline','mode','parkAndWalkMinutes','bufferMinutes','prepMinutes'];
-        if (inputs.routeSource === 'manual') allowed.push('routeSource','routeMinutes');
+        const timed = inputs.routeSource === 'manual' || inputs.routeSource === 'mappls';
+        const paired = inputs.routeSource === 'osrm' || inputs.routeSource === 'mappls';
+        if (timed || paired) allowed.push('routeSource');
+        if (timed) allowed.push('routeMinutes');
         if (mode === 'live' && inputs.routeSource === 'manual') allowed.push('destLat','destLng');
-        if (inputs.routeSource === 'osrm') allowed.push('routeSource','originLat','originLng','destLat','destLng');
+        if (paired) allowed.push('originLat','originLng','destLat','destLng');
         if (inputs.kind !== 'departure' || Object.keys(inputs).some(k => !allowed.includes(k)) || typeof inputs.deadline !== 'string' ||
             typeof inputs.mode !== 'string' || typeof inputs.routeId !== 'string') {
           return await rejected(400,'BAD_INPUT','Supply Departure inputs without travel or fog overrides.');
         }
         if (inputs.routeSource) {
-          if (inputs.routeSource === 'manual' && inputs.routeMinutes > 1440) {
+          if (timed && inputs.routeMinutes > 1440) {
             return await rejected(400,'BAD_INPUT','Enter a route time of at most 1440 minutes.');
           }
           if (inputs.routeId !== inputs.routeSource ||
-            (inputs.routeSource === 'manual' && (!Number.isSafeInteger(inputs.routeMinutes) || inputs.routeMinutes <= 0)) ||
-            (inputs.routeSource === 'osrm' && !coordinates(inputs))) {
+            (timed && (!Number.isSafeInteger(inputs.routeMinutes) || inputs.routeMinutes <= 0)) ||
+            (paired && !coordinates(inputs)) ||
+            (inputs.routeSource === 'mappls' && ![inputs.originLat,inputs.originLng,inputs.destLat,inputs.destLng].every(Number.isFinite))) {
             return await rejected(400,'BAD_INPUT','Invalid route source, minutes or coordinates.');
           }
           const previous = await store.findRequest(partition,requestId);

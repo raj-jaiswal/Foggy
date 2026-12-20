@@ -116,7 +116,7 @@ export async function fetchDeparturePreview(
 
   const params = new URLSearchParams({
     deadline: input.deadline,
-    ...(input.routeSource === 'osrm' ? {
+    ...(input.routeSource === 'osrm' || input.routeSource === 'mappls' ? {
       originLat: String(input.originLat), originLng: String(input.originLng),
       destLat: String(input.destLat), destLng: String(input.destLng),
     } : { routeMinutes: String(input.routeMinutes) }),

@@ -1,8 +1,8 @@
 import type { RouteCoordinates } from '@foggy/types';
-import { pillToggleClass, winterInputClass } from '@/components/winter/PlayfulControls';
+import { pillToggleClass, winterInputClass } from './winter/PlayfulControls';
 
 export interface RouteForm {
-  routeSource: 'manual' | 'osrm' | 'fixture';
+  routeSource: 'manual' | 'mappls' | 'osrm' | 'fixture';
   routeMinutes: string;
   coords: Record<keyof RouteCoordinates, string>;
 }
@@ -15,27 +15,33 @@ const fields = [
   ['destLng', 'Destination longitude'],
 ] as const;
 
+export function driving(source: string): source is 'osrm' | 'mappls' {
+  return source === 'mappls' || source === 'osrm';
+}
+
 export function routeLabel(source: string) {
+  if (source === 'mappls') return 'Mappls';
   if (source === 'osrm') return 'OSRM demo server (driving)';
   if (source === 'manual') return 'Manual entry';
   return source === 'fixture' ? 'Sample fixture' : source;
 }
 
-export function routeRequest(form: RouteForm) {
+export function validPair(lat: string, lng: string) {
+  return Boolean(lat.trim() && lng.trim()) && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180;
+}
+
+type RouteInput =
+  | { routeSource: 'manual' | 'fixture'; routeMinutes: number }
+  | ({ routeSource: 'mappls' | 'osrm' } & RouteCoordinates);
+
+export function routeRequest(form: RouteForm): RouteInput | null {
   const { routeSource, coords } = form;
-  if (routeSource !== 'osrm') {
+  if (!driving(routeSource)) {
     const minutes = Number(form.routeMinutes);
     if (!/^\d+$/.test(form.routeMinutes.trim()) || !Number.isSafeInteger(minutes) || minutes <= 0 || minutes > 1440) return null;
     return { routeSource, routeMinutes: minutes };
   }
-  if (
-    fields.some(
-      ([key]) =>
-        !coords[key].trim() ||
-        !Number.isFinite(Number(coords[key])) ||
-        Math.abs(Number(coords[key])) > (key.endsWith('Lat') ? 90 : 180),
-    )
-  ) {
+  if (!validPair(coords.originLat, coords.originLng) || !validPair(coords.destLat, coords.destLng)) {
     return null;
   }
   return {
@@ -56,12 +62,13 @@ export function RouteFields({
   onChange: (next: RouteForm) => void;
   estimate?: number;
 }) {
-  const osrm = value.routeSource === 'osrm';
+  const automatic = driving(value.routeSource);
+  const provider = value.routeSource === 'mappls' ? 'Mappls' : 'OSRM';
   return (
     <fieldset className="min-w-0 space-y-3 border-0 p-0">
       <legend className="type-label text-ink">Route source</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {(['manual', 'osrm'] as const).map((source) => (
+      <div className="grid grid-cols-3 gap-2">
+        {(['manual', 'mappls', 'osrm'] as const).map((source) => (
           <button
             key={source}
             type="button"
@@ -69,14 +76,16 @@ export function RouteFields({
             onClick={() => onChange({ ...value, routeSource: source })}
             className={pillToggleClass(value.routeSource === source)}
           >
-            {source === 'manual' ? 'Manual' : 'OSRM'}
+            {source === 'osrm' ? 'OSRM' : source === 'mappls' ? 'Mappls' : 'Manual'}
           </button>
         ))}
       </div>
-      {osrm && (
+      {automatic && (
         <>
           <p className="type-small text-muted">
-            The public OSRM demo server receives both coordinates for a driving estimate. Live traffic is excluded.
+            {value.routeSource === 'mappls'
+              ? 'Mappls receives both coordinates for a driving estimate.'
+              : 'The public OSRM demo server receives both coordinates for a driving estimate. Live traffic is excluded.'}
           </p>
           <div className="grid grid-cols-2 gap-3">
             {fields.map(([key, label]) => (
@@ -104,9 +113,9 @@ export function RouteFields({
           step={1}
           inputMode="numeric"
           className={winterInputClass}
-          readOnly={osrm}
-          placeholder={osrm ? 'From OSRM' : 'e.g. 26'}
-          value={osrm ? estimate ?? '' : value.routeMinutes}
+          readOnly={automatic}
+          placeholder={automatic ? `From ${provider}` : 'e.g. 26'}
+          value={automatic ? estimate ?? '' : value.routeMinutes}
           onChange={(e) => onChange({ ...value, routeSource: 'manual', routeMinutes: e.target.value })}
         />
       </label>

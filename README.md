@@ -58,7 +58,7 @@ The 48-hour fog curve and the morning outlook cover the first half, and the depa
 | Air window | Open-Meteo Air Quality PM2.5 forecast | `patna-air.json` uses model values with reconstructed timestamps and is labelled synthetic. |
 | Connection | RailRadar for the two trains submitted for evaluation | Synthetic DDU transfer and safe, tight and blocked cases. |
 | Station readings | CPCB via [data.gov.in](https://data.gov.in), filtered by city, with nearby OpenAQ PM2.5 readings as a fallback | Six synthetic stations. The recorded `cpcb.json` feeds adapter tests. |
-| Departure | Manual or OSRM travel time with an Open-Meteo visibility forecast for saved wake cards. The preview API also supports Mappls. | The wake card uses synthetic fog. The recorded OSRM route in `osrm/route.json` feeds tests. |
+| Departure | Manual, Mappls or OSRM travel time with an Open-Meteo visibility forecast for saved wake cards. Mappls resolves once at save, OSRM re-queries on each check. | The wake card uses synthetic fog. The recorded OSRM route in `osrm/route.json` feeds tests. |
 
 Live CPCB details show the reported minimum, average and maximum. OpenAQ shows a single PM2.5 reading with its time, provider and owner.
 Foggy leaves AQI and the dominant pollutant unset when the feed does not establish units and averaging periods.
