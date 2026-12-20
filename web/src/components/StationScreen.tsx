@@ -18,10 +18,12 @@ function distanceLabel(meters: number) {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
 }
 
+function ageMs(station: OpenAQStation | StationSnapshot, now: number) {
+  return now - Date.parse('pm25' in station ? station.pm25.time : station.updatedAt);
+}
+
 function isStale(station: OpenAQStation | StationSnapshot, now: number) {
-  if ('stale' in station && station.stale) return true;
-  const time = 'pm25' in station ? station.pm25.time : station.updatedAt;
-  return !(Date.parse(time) >= now - 24 * 60 * 60 * 1000);
+  return ageMs(station, now) > 3 * 60 * 60 * 1000;
 }
 
 const directory = (query: string) => ({
@@ -165,7 +167,8 @@ function OpenAQReadings({ stations, detail, query, now }: {
             <p className="type-small text-muted">OpenAQ, reported by {provider}, {owner}</p>
             <p className="type-data">PM2.5 {pm25.value} {pm25.unit}</p>
             <p className="type-small text-muted">
-              Measured {formatIstDateTime(pm25.time)} &middot; {distanceLabel(station.distanceMeters)} away
+              Measured {formatIstDateTime(pm25.time)} &middot; {Math.max(0, Math.floor(ageMs(station, now) / 60000))} min ago
+              {' '}&middot; {distanceLabel(station.distanceMeters)} away
             </p>
           </div>
         );
@@ -206,18 +209,20 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
   }, [city, id, lat, lng, key]);
 
   const now = loaded?.now ?? 0;
-  const liveList = result?.ok && result.dataMode === 'live' && !detail;
+  const recent = (s: OpenAQStation | StationSnapshot) => ageMs(s, now) <= 7 * 24 * 60 * 60 * 1000;
+  const visible = result?.ok ? result.stations.filter(recent) : [];
+  const older = detail ? 0 : visible.filter(s => isStale(s, now)).length;
   const readings = (stale: boolean) => {
     if (!result?.ok) return null;
-    const include = (s: OpenAQStation | StationSnapshot) => !liveList || isStale(s, now) === stale;
+    const include = (s: OpenAQStation | StationSnapshot) => recent(s) && (detail || isStale(s, now) === stale);
     if (result.source === 'openaq') {
       return <OpenAQReadings stations={result.stations.filter(include)} detail={detail} query={query} now={now} />;
     }
+    const stations = result.stations.filter(include).map(s => ({ ...s, stale: isStale(s, now) }));
     return detail
-      ? <StationDetail city={query} live={result.source === 'CPCB'} station={result.stations[0]} />
-      : <StationList city={query} live={result.source === 'CPCB'} stations={result.stations.filter(include)} />;
+      ? <StationDetail city={query} live={result.source === 'CPCB'} station={stations[0]} />
+      : <StationList city={query} live={result.source === 'CPCB'} stations={stations} />;
   };
-  const older = liveList ? result.stations.filter(s => isStale(s, now)).length : 0;
 
   return (
     <main className="w-full">
@@ -268,7 +273,9 @@ export function StationScreen({ detail = false }: { detail?: boolean }) {
                 so Foggy shows reported values without claiming an AQI.
               </p>
             )}
-            {older > 0 && older === result.stations.length ? (
+            {!visible.length ? (
+              <StateBlock variant="empty" title="No readings in the past seven days." body="Check another station or city." action={detail ? directory(query) : airWindow} />
+            ) : older > 0 && older === visible.length ? (
               <p className="type-body">Only stale readings are available for {label}. No recent station data.</p>
             ) : readings(false)}
             {older > 0 && (

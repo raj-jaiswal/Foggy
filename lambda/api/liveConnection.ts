@@ -12,11 +12,11 @@ export function liveMargin(result:{marginMinutes:number},interchange:string) {
   };
 }
 
-function unknown(verdictLine:string) {
+function unknown(verdictLine:string, reason?:string) {
   return {
     ok:true, dataMode:'live', source:'unavailable', kind:'connection', verdict:'unknown',
     chance:null, score:null, impossibleAt:null, marginMinutes:null, backups:[],
-    verdictLine, computedAt:new Date().toISOString(),
+    verdictLine, reason, computedAt:new Date().toISOString(),
   } as const;
 }
 
@@ -41,11 +41,11 @@ export async function liveConnection(body:string | undefined, refresh = false): 
     nextDay:false, walkMinutes, boardingBufferMinutes:boardingBuffer,
   },refresh);
   if ('unconfirmed' in lookup) {
-    return unknown(`Train ${lookup.unconfirmed} could not be confirmed at ${interchange} for ${serviceDate}.`);
+    return unknown(`Train ${lookup.unconfirmed} could not be confirmed at ${interchange} for ${serviceDate}.`,lookup.reason);
   }
   const {pair} = lookup;
   const result = evaluateConnection(pair);
-  if (result.verdict === 'unknown') return unknown(`Trains ${train1Id} and ${train2Id}: ${result.reason}`);
+  if (result.verdict === 'unknown') return unknown(`Trains ${train1Id} and ${train2Id} could not be confirmed.`,result.reason);
   const {incoming,onward} = pair;
   const labels = ['Timing','Delay','Interchange'];
   return {

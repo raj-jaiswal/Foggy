@@ -265,6 +265,7 @@ export type ConnectionEvaluation = LiveConnectionEvaluation | (ConnectionVerdict
   impossibleAt: null;
   marginMinutes: null;
   backups: readonly [];
+  reason?: string;
   verdictLine: string;
   computedAt: string;
 };

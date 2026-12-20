@@ -1,3 +1,4 @@
+import { CutoffCountdown } from '@/components/CutoffCountdown';
 import type { ConnectionEvaluation, StorageMode } from '@foggy/types';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelTrain } from '@/components/winter/PixelDoodles';
@@ -121,7 +122,7 @@ export function ConnectionVerdictView({
                 </div>
                 <div>
                   <p className="type-small text-muted">Latest arrival</p>
-                  <p className="type-data">{formatIstHour(evaluated.impossibleAt)} IST</p>
+                  <p className="type-data">{formatIstHour(evaluated.impossibleAt)} IST<CutoffCountdown at={evaluated.impossibleAt} /></p>
                 </div>
               </div>
 

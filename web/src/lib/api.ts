@@ -1,3 +1,4 @@
+import { demoMode, demoPath } from './demoMode';
 import type {
   StationData,
   AirWindowPreview,
@@ -179,6 +180,7 @@ export async function fetchConnectionPreview(
     params.set('delayMinutes', String(delayMinutes));
   }
 
+  if (demoMode()) params.set('demo', '1');
   const url = `${base}/connection/preview?${params.toString()}`;
   return fetchApiJson<ConnectionPreviewPayload>(url, 'CONNECTION_ERROR', signal);
 }
@@ -230,7 +232,7 @@ export async function evaluateConnection(
   }
 
   try {
-    const response = await fetch(`${base}/connection/evaluate`, {
+    const response = await fetch(demoPath(`${base}/connection/evaluate`), {
       method: 'POST',
       headers: {
         Accept: 'application/json',

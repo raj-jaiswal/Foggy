@@ -1,22 +1,42 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { demoMode } from '@/lib/demoMode';
 import { LiveConnectionScreen } from '@/components/LiveConnectionScreen';
 import { Skeleton } from '@/components/Skeleton';
 import { StateBlock } from '@/components/StateBlock';
 import { pageContainerClass } from '@/components/winter/WinterHeroShell';
 import { fetchHealth } from '@/lib/api';
 
-/** Only mount the automatic demo preview after the API confirms fixture mode. */
 export function ConnectionMode({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<'fixtures' | 'live' | 'error' | null>(null);
+  return <Suspense fallback={<Skeleton />}><ModeGate>{children}</ModeGate></Suspense>;
+}
+
+function ModeGate({ children }: { children: ReactNode }) {
+  const override = useSearchParams().get('mode');
+  const [mode, setMode] = useState<'fixtures' | 'live' | 'demo' | 'error' | null>(null);
   useEffect(() => {
+    if (demoMode() && override !== 'live') {
+      setMode('demo');
+      return;
+    }
+    setMode(null);
     const controller = new AbortController();
     fetchHealth(controller.signal).then((result) => {
       if (!controller.signal.aborted) setMode(result.ok ? result.dataMode : 'error');
     });
     return () => controller.abort();
-  }, []);
+  }, [override]);
+  if (mode === 'demo') return (
+    <>
+      <p className={`${pageContainerClass} type-small py-3`}>
+        Demo mode · recorded data{' '}
+        <a href="?mode=live" className="underline">Return to live</a>
+      </p>
+      {children}
+    </>
+  );
   if (mode === 'fixtures') return children;
   if (mode === 'live') return <LiveConnectionScreen />;
   if (!mode) {

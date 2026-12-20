@@ -1,5 +1,6 @@
 'use client';
 
+import { CutoffCountdown } from '@/components/CutoffCountdown';
 import { Icon } from '@/components/Icon';
 import { ShareAction } from '@/components/ShareAction';
 
@@ -47,7 +48,7 @@ export function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
       </FrostCard>
       <Report leg={result.leg1} arrival />
       <Report leg={result.leg2} arrival={false} />
-      <p className="type-body">Latest arrival &middot; {formatIstDateTime(result.impossibleAt)}</p>
+      <p className="type-body">Latest arrival &middot; {formatIstDateTime(result.impossibleAt)}<CutoffCountdown at={result.impossibleAt} /></p>
       <p className="type-small text-muted">Seat availability is unverified.</p>
     </section>
   );
@@ -212,6 +213,9 @@ export function LiveConnectionScreen() {
                   title="Cannot confirm connection"
                   body={result.source === 'unavailable' ? result.verdictLine : 'Server mode changed. Reload to try again.'}
                 />
+              )}
+              {result.ok && result.source === 'unavailable' && result.reason && (
+                <p className="type-small text-muted">{result.reason}</p>
               )}
               {result.ok && result.source === 'railradar' && (
                 <div className="space-y-3">

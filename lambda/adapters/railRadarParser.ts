@@ -55,18 +55,24 @@ function prediction(stop: Stop, arrival: boolean) {
   return {expected,delay};
 }
 
-export function mapLeg(run: Run, from: string, to: string, incoming: boolean, now: number): TimedService | null {
+export function mapLeg(run: Run, from: string, to: string, incoming: boolean, now: number,
+  explain?: (reason:string)=>void): TimedService | null {
+  const reject = (reason:string) => { explain?.(reason); return null; };
   const start = unique(run,from);
   const end = unique(run,to);
   const stop = incoming ? end : start;
   const age = now - Date.parse(run.reportedAt);
-  if (!start || !end || !stop || start.sequence >= end.sequence ||
-      age < 0 || age > 360000 || stop.status !== 'upcoming' || stop.provenance !== 'predicted' ||
-      typeof stop.platform !== 'string' || !stop.platform.trim() ||
-      !scheduled(start.scheduledDeparture) || !scheduled(end.scheduledArrival) ||
-      time(start.scheduledDeparture) >= time(end.scheduledArrival)) return null;
+  if (!start || !end || !stop) return reject('The route does not show a unique halt at both stations.');
+  if (start.sequence >= end.sequence) return reject('The stations are in the wrong order for this train.');
+  if (age < 0 || age > 360000) return reject(age < 0 ? 'The report is future-dated.' : 'The last report is over six minutes old.');
+  if (stop.status !== 'upcoming') return reject('The interchange is no longer an upcoming stop.');
+  if (stop.provenance !== 'predicted') return reject('The interchange time is not a prediction.');
+  if (typeof stop.platform !== 'string' || !stop.platform.trim()) return reject('The interchange platform is missing.');
+  if (!scheduled(start.scheduledDeparture) || !scheduled(end.scheduledArrival) ||
+      time(start.scheduledDeparture) >= time(end.scheduledArrival)) return reject('The scheduled times are missing or inconsistent.');
   const target = prediction(stop,incoming);
-  if (!target || Date.parse(target.expected) < now) return null;
+  if (!target) return reject(`The ${incoming ? 'arrival' : 'departure'} prediction is missing or inconsistent.`);
+  if (Date.parse(target.expected) < now) return reject('The predicted time has already passed.');
   return {
     id:run.number, from, to, serviceDate:start.scheduledDeparture.slice(0,10),
     scheduledDeparture:start.scheduledDeparture, scheduledArrival:end.scheduledArrival,

@@ -1,3 +1,4 @@
+import { demoPath } from './demoMode';
 import type {
   ShareCreated, ShareImage, ClearWatchesResponse,
   SettingsResponse,
@@ -175,7 +176,7 @@ export async function createWatch(
   }
 
   const body: CreateWatchRequest = { ...request, requestId };
-  const outcome = await fetchWatchJson<WatchResponse>('/watches', {
+  const outcome = await fetchWatchJson<WatchResponse>(demoPath('/watches'), {
     method: 'POST',
     body: JSON.stringify(body),
     signal,
@@ -206,7 +207,7 @@ export async function getWatch(
   id: string,
   signal?: AbortSignal,
 ): Promise<WatchCallOutcome<WatchResponse>> {
-  return fetchWatchJson<WatchResponse>(`/watches/${encodeURIComponent(id)}`, {
+  return fetchWatchJson<WatchResponse>(demoPath(`/watches/${encodeURIComponent(id)}`), {
     method: 'GET',
     signal,
   });
