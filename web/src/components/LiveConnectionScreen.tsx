@@ -6,7 +6,7 @@ import { ShareAction } from '@/components/ShareAction';
 
 import type { ApiResult, ConnectionEvaluation, LiveConnectionEvaluation, TrainLeg } from '@foggy/types';
 import Link from 'next/link';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { StateBlock } from '@/components/StateBlock';
 import { FrostCard } from '@/components/winter/FrostCard';
 import { PixelTrain } from '@/components/winter/PixelDoodles';
@@ -20,7 +20,8 @@ import { evaluateConnection } from '@/lib/api';
 import { formatIstDateTime } from '@/lib/forecastText';
 import { createWatch } from '@/lib/watchApi';
 
-function Report({ leg, arrival }: { leg: TrainLeg; arrival: boolean }) {
+function Report({ leg, arrival, now }: { leg: TrainLeg; arrival: boolean; now: number }) {
+  const minutes = leg.lastReportAt ? Math.floor((now - Date.parse(leg.lastReportAt)) / 60_000) : null;
   return (
     <FrostCard className="space-y-2">
       <section className="space-y-2">
@@ -28,14 +29,22 @@ function Report({ leg, arrival }: { leg: TrainLeg; arrival: boolean }) {
           Train {leg.trainNumber} &middot; Expected {arrival ? 'arrival' : 'departure'}
         </h2>
         <p className="type-h2">{formatIstDateTime(arrival ? leg.expectedArrival : leg.expectedDeparture)}</p>
-        <p className="type-data">Delay {leg.delayMinutes} min &middot; Platform {leg.platform}</p>
-        <p className="type-small text-muted">RailRadar report &middot; {formatIstDateTime(leg.lastReportAt)}</p>
+        <p className="type-data">Delay {leg.delayMinutes} min &middot; Platform {leg.platform ?? 'unknown'}</p>
+        <p className="type-small text-muted">
+          {leg.lastReportAt ? `RailRadar report · ${formatIstDateTime(leg.lastReportAt)}` : 'Report time unknown'}
+          {minutes !== null && minutes >= 0 && ` · ${minutes} min ago`}
+        </p>
       </section>
     </FrostCard>
   );
 }
 
 export function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   return (
     <section aria-label="Connection verdict" className="space-y-5">
       <FrostCard className="space-y-2">
@@ -46,10 +55,16 @@ export function LiveVerdict({ result }: { result: LiveConnectionEvaluation }) {
         </p>
         <p className="type-small text-muted">Estimated score {result.score}/99. {result.scoreLabel}</p>
       </FrostCard>
-      <Report leg={result.leg1} arrival />
-      <Report leg={result.leg2} arrival={false} />
+      <FrostCard className="space-y-3">
+        <h2 className="type-h3">Why</h2>
+        {result.reasons.map(({ label, detail }) => (
+          <p key={label} className="type-body"><strong>{label}</strong> &middot; {detail}</p>
+        ))}
+      </FrostCard>
+      <Report leg={result.leg1} arrival now={now} />
+      <Report leg={result.leg2} arrival={false} now={now} />
       <p className="type-body">Latest arrival &middot; {formatIstDateTime(result.impossibleAt)}<CutoffCountdown at={result.impossibleAt} /></p>
-      <p className="type-small text-muted">Seat availability is unverified.</p>
+      <p className="type-small text-muted">Unofficial Indian Railways data &middot; Seat availability is unverified.</p>
     </section>
   );
 }
@@ -134,7 +149,7 @@ export function LiveConnectionScreen() {
           <div hidden={!!result}>
             <FrostCard>
               <p className="type-small mb-4 text-muted">
-                Sample inputs only work in demo mode. Enter real train numbers here or{' '}
+                Unofficial Indian Railways data. Sample inputs only work in demo mode. Enter real train numbers here or{' '}
                 <Link className="underline" href="/connection/">try the DDU worked example</Link>.
               </p>
               <form onSubmit={submit}>

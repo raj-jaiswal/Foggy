@@ -140,6 +140,7 @@ export function ConnectionSetupScreen() {
           <div className="space-y-2">
             <p className="type-label text-accent">Train connection · Sample demo</p>
             <h1 className="type-editorial">Set up your connection</h1>
+            <p className="type-small text-muted">Unofficial Indian Railways data</p>
             <p className="type-body max-w-2xl text-ink/80">
               Enter your train pair or keep the sample to try each weather scenario. Demo previews use available fixture services.
             </p>

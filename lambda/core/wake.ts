@@ -1,5 +1,5 @@
 import type { DepartureWatchInput, FixtureWakePlan } from '../../packages/types/index.ts';
-import { previewDeparture } from './departure.ts';
+import { istClock, previewDeparture } from './departure.ts';
 import { defaults } from './settings.ts';
 import { fogEffect } from './fogBand.ts';
 
@@ -56,7 +56,7 @@ export function calculateWake(input: DepartureWatchInput, forecast: WakeForecast
       arithmetic:[
         `${freeFlowSeconds} s / 60 x ${modeMultiplier} rounded = ${baseMinutes} min base`,
         `${baseMinutes} x ${multiplier} rounded = ${travelMinutes} min travel (includes ${fogExtraMinutes} min ${provenance.dataMode === 'live' ? 'forecast' : 'assumed'} fog)`,
-        `${timing.deadline} - ${travelMinutes} travel - ${parkAndWalkMinutes} park/walk - ${bufferMinutes} buffer = ${timing.leaveBy}`,
+        `${istClock(timing.deadline)} - ${travelMinutes} travel - ${parkAndWalkMinutes} park/walk - ${bufferMinutes} buffer = ${istClock(timing.leaveBy)}`,
         timing.arithmetic[1],
       ],
     };

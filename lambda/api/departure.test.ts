@@ -28,6 +28,8 @@ test('overnight rollover across New Year stays in IST and adds no implicit buffe
   });
   assert.equal(result?.leaveBy, '2026-12-31T23:50:00+05:30');
   assert.equal(result?.wakeBy, '2026-12-31T23:25:00+05:30');
+  assert.match(result.arithmetic[0], /^00:20 IST - .* = 23:50 IST$/);
+  assert.equal(result.arithmetic[1], '23:50 IST - 25 min prep = 23:25 IST');
 });
 
 test('invalid dates, offsets, sources and minute counts never produce a time', async () => {

@@ -26,6 +26,7 @@ export function ConnectionVerdictView({
     <div className="space-y-8">
       <FrostCard tone={verdictTone} className="space-y-4">
         <section aria-label="Verdict" className="space-y-3">
+          <p className="type-small text-muted">Unofficial Indian Railways data</p>
           <p className="type-small text-muted">
             {evaluated.dataMode === 'live' ? 'Live check' : 'Sample demo'} · {evaluated.source} · Checked{' '}
             {formatIstDateTime(evaluated.computedAt)}

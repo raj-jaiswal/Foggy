@@ -165,11 +165,11 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
                         <p className="type-label text-ember-ink">
                           Departure · {watch.inputs.routeId} ({watch.inputs.mode})
                         </p>
-                        <p className="type-h3 truncate">
+                        <p className="type-h3">
                           Wake {formatIstHour(watch.plan.wakeBy)} · Leave{' '}
                           {formatIstHour(watch.plan.leaveBy)} IST
                         </p>
-                        <p className="type-small truncate text-muted">
+                        <p className="type-small line-clamp-2 text-muted">
                           Saved {formatIstDateTime(watch.createdAt)} · {watch.plan.source}
                         </p>
                       </div>
@@ -202,8 +202,8 @@ export function SavedWatchesSection({ apiBase }: SavedWatchesSectionProps) {
                         {watch.inputs.train1Id} → {watch.inputs.train2Id} at {watch.inputs.interchange}{' '}
                         · {watch.verdict.source === 'railradar' ? 'RailRadar' : watch.verdict.fixtureCase}
                       </p>
-                      <p className="type-h3 truncate">{watch.verdict.verdictLine}</p>
-                      <p className="type-small truncate text-muted">
+                      <p className="type-h3">{watch.verdict.verdictLine}</p>
+                      <p className="type-small line-clamp-2 text-muted">
                         Saved {formatIstDateTime(watch.createdAt)} · {watch.verdict.source}
                       </p>
                     </div>

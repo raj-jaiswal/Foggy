@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/watch/:id((?!(?:safe|tight|blocked|new|saved|wake|alternatives)(?:/|$))[A-Za-z0-9_-]+)/",
+      "destination": "/watch/saved/?id=:id",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

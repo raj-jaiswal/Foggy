@@ -122,6 +122,19 @@ export default function SourcesPage() {
             ))}
           </ul>
         )}
+        <FrostCard className="mt-5 space-y-2">
+          <h2 className="type-h3">Data credits</h2>
+          <ul className="type-small space-y-2 text-muted">
+            <li>
+              <a className="underline" href="https://open-meteo.com/">Open-Meteo</a> supplies weather and air quality forecasts
+              under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+              Foggy uses them to calculate fog and air windows.
+            </li>
+            <li><a className="underline" href="https://openaq.org/">OpenAQ</a> and its reporting partners supply station readings and hourly pollutant data.</li>
+            <li><a className="underline" href="https://railradar.in/">RailRadar</a> supplies train delays, platform reports and arrival and departure estimates.</li>
+            <li><a className="underline" href="https://www.data.gov.in/">data.gov.in</a> publishes CPCB station readings.</li>
+          </ul>
+        </FrostCard>
       </div>
     </main>
   );
